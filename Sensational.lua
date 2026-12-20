@@ -17394,6 +17394,16 @@ local function buildUiWiring()
 		local function enableRug(on)
 			local c = extrasApi.crypto
 			if on then
+				local wOk, w = pcall(extrasApi.readWallet)
+				local funds = if wOk and type(w) == "table" then (tonumber(w.crypto) or 0) + (tonumber(w.bank) or 0) else 0
+				if funds < 10 then
+					c.enabled = false; c.autoBuy = false
+					c.status = "Needs funds — deposit cash at ATM first"
+					MiorUI.Notify("Rug bot needs crypto/bank balance — deposit cash at an ATM first.", 6, "warning")
+					if W.rugToggle and type(W.rugToggle.Set) == "function" then pcall(function() W.rugToggle:Set(false) end) end
+					updateUi()
+					return
+				end
 				c.enabled = true
 				c.autoBuy = true
 				c.autoDeposit = true
@@ -17416,7 +17426,7 @@ local function buildUiWiring()
 		W.rugToggle = rugSec:Toggle("Rug newest coins (auto)", false, PAL.Amber, function(on) enableRug(on) end)
 		rugSec:Slider("Take profit", 5, 100, 18, "%", PAL.Green, function(v) extrasApi.crypto.takeProfit = v end)
 		rugSec:Slider("Stop loss", 2, 90, 12, "%", PAL.Red, function(v) extrasApi.crypto.stopLoss = v end)
-		rugSec:InfoCard("Buys rank #1 on the Newest tab, trails 8%, dumps fast and withdraws to bank.", true)
+		rugSec:InfoCard("Needs wallet/bank balance (deposit cash at ATM first). Buys rank #1 on New, trails 8%, dumps fast.", true)
 		W.cryptoStatus = rugSec:Badge("Status", tostring(extrasApi.crypto.status), PAL.Purple)
 		cryTab:Section("Wallet"):ButtonRow({
 			{ "Sell legacy", PAL.Red, function() pcall(extrasApi.sellLegacyCoins); updateUi() end },
