@@ -2886,15 +2886,15 @@ local MiorUI = (function()
 		Accent = Color3.fromRGB(192, 132, 252),
 		AccentFill = Color3.fromRGB(168, 85, 247),
 		Scrollbar = Color3.fromRGB(168, 85, 247),
-		Text = Color3.fromRGB(234, 234, 240),
-		TabInactive = Color3.fromRGB(214, 214, 222),
-		SectionText = Color3.fromRGB(204, 153, 255),
+		Text = Color3.fromRGB(255, 255, 255),
+		TabInactive = Color3.fromRGB(236, 236, 244),
+		SectionText = Color3.fromRGB(255, 220, 255),
 		TextBright = Color3.fromRGB(255, 255, 255),
 		Muted = Color3.fromRGB(196, 178, 232),
 		Green = Color3.fromRGB(52, 240, 140),
 		Amber = Color3.fromRGB(255, 200, 82),
 		Red = Color3.fromRGB(255, 96, 118),
-		Purple = Color3.fromRGB(204, 153, 255),
+		Purple = Color3.fromRGB(230, 198, 255),
 	}
 
 	local PAL = {
@@ -2947,7 +2947,7 @@ local MiorUI = (function()
 	end
 
 	local function fmtBadge(label, val, col)
-		return '<font color="#c896ff">' .. escRich(label) .. ': </font>' .. fmtRich(val, col or X.TextBright)
+		return '<font color="#ffd6ff">' .. escRich(label) .. ': </font>' .. fmtRich(val, col or X.TextBright)
 	end
 
 	local function corner(p, r)
@@ -2982,7 +2982,7 @@ local MiorUI = (function()
 	local function measureText(text, size, font)
 		local plain = stripTags(text)
 		local ok, v = pcall(function()
-			return TextService:GetTextSize(plain, size or 13, font or Enum.Font.Code, Vector2.new(2000, 100))
+			return TextService:GetTextSize(plain, size or 13, font or Enum.Font.SourceSansSemibold, Vector2.new(2000, 100))
 		end)
 		if ok and typeof(v) == "Vector2" and v.X > 0 then return v.X end
 		return #plain * (size or 13) * 0.58
@@ -3058,7 +3058,7 @@ local MiorUI = (function()
 			local edge = Instance.new("Frame")
 			edge.BackgroundColor3 = X.Edge
 			edge.BorderSizePixel = 0
-			edge.Size = UDim2.fromOffset(math.clamp(math.ceil(measureText(text, 13, Enum.Font.Code)) + 24, 140, 316), 28)
+			edge.Size = UDim2.fromOffset(math.clamp(math.ceil(measureText(text, 13, Enum.Font.SourceSansSemibold)) + 24, 140, 316), 28)
 			edge.ZIndex = 61
 			edge.Parent = notifHolder
 			corner(edge, 1)
@@ -3085,7 +3085,7 @@ local MiorUI = (function()
 			lbl.BackgroundTransparency = 1
 			lbl.Position = UDim2.fromOffset(8, 1)
 			lbl.Size = UDim2.new(1, -16, 1, -1)
-			lbl.Font = Enum.Font.Code
+			lbl.Font = Enum.Font.SourceSansSemibold
 			lbl.TextSize = 13
 			lbl.TextColor3 = X.TextBright
 			lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3152,7 +3152,7 @@ local MiorUI = (function()
 			menuFab.Size = UDim2.fromOffset(30, 30)
 			menuFab.AnchorPoint = Vector2.new(1, 0)
 			menuFab.Position = UDim2.new(1, -10, 0, 56)
-			menuFab.Font = Enum.Font.Code
+			menuFab.Font = Enum.Font.SourceSansSemibold
 			menuFab.TextSize = 15
 			menuFab.TextColor3 = X.Accent
 			menuFab.Text = "S"
@@ -3204,7 +3204,7 @@ local MiorUI = (function()
 		titleLbl.BackgroundTransparency = 1
 		titleLbl.Position = UDim2.fromOffset(9, 0)
 		titleLbl.Size = UDim2.new(1, -18, 1, 0)
-		titleLbl.Font = Enum.Font.Code
+		titleLbl.Font = Enum.Font.SourceSansSemibold
 		titleLbl.TextSize = 14
 		titleLbl.TextColor3 = X.TextBright
 		titleLbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3341,7 +3341,7 @@ local MiorUI = (function()
 			tBtn.BackgroundTransparency = 1
 			tBtn.BorderSizePixel = 0
 			tBtn.Size = UDim2.new(1, 0, 0, 22)
-			tBtn.Font = Enum.Font.Code
+			tBtn.Font = Enum.Font.SourceSansSemibold
 			tBtn.TextSize = 14
 			tBtn.TextColor3 = X.TabInactive
 			tBtn.TextXAlignment = Enum.TextXAlignment.Center
@@ -3419,7 +3419,7 @@ local MiorUI = (function()
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
 				lbl.Position = UDim2.fromOffset(0, 0)
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 13
 				lbl.TextColor3 = X.SectionText
 				lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3437,7 +3437,7 @@ local MiorUI = (function()
 				line.Parent = row
 
 				local function layoutSec()
-					local tw = math.ceil(measureText(lbl.Text, 13, Enum.Font.Code))
+					local tw = math.ceil(measureText(lbl.Text, 13, Enum.Font.SourceSansSemibold))
 					lbl.Size = UDim2.fromOffset(tw + 2, 18)
 					line.Position = UDim2.new(0, tw + 7, 0.5, 0)
 					line.Size = UDim2.new(1, -(tw + 7), 0, 1)
@@ -3458,7 +3458,7 @@ local MiorUI = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, 0, 0, 0)
 				lbl.AutomaticSize = Enum.AutomaticSize.Y
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 13
 				lbl.TextColor3 = X.Text
 				lbl.TextWrapped = true
@@ -3522,7 +3522,7 @@ local MiorUI = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Position = UDim2.fromOffset(26, 0)
 				lbl.Size = UDim2.new(1, -28, 1, 0)
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 14
 				lbl.TextColor3 = X.Text
 				lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3602,7 +3602,7 @@ local MiorUI = (function()
 					b.AutoButtonColor = false
 					b.BackgroundColor3 = Color3.new(1, 1, 1)
 					b.BorderSizePixel = 0
-					b.Font = Enum.Font.Code
+					b.Font = Enum.Font.SourceSansSemibold
 					b.TextSize = 14
 					b.TextColor3 = Color3.fromRGB(255, 255, 255)
 					b.TextTruncate = Enum.TextTruncate.AtEnd
@@ -3670,7 +3670,7 @@ local MiorUI = (function()
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, -110, 1, 0)
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 14
 				lbl.TextColor3 = X.Text
 				lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3686,7 +3686,7 @@ local MiorUI = (function()
 				kBtn.Position = UDim2.new(1, 0, 0.5, 0)
 				kBtn.BackgroundColor3 = Color3.new(1, 1, 1)
 				kBtn.BorderSizePixel = 0
-				kBtn.Font = Enum.Font.Code
+				kBtn.Font = Enum.Font.SourceSansSemibold
 				kBtn.TextSize = 13
 				kBtn.TextColor3 = X.Purple
 				kBtn.ZIndex = 15
@@ -3698,7 +3698,7 @@ local MiorUI = (function()
 				local function paintKey()
 					local txt = if listening then "..." else tostring(curKey.Name)
 					kBtn.Text = txt
-					local w = math.clamp(math.ceil(measureText(txt, 13, Enum.Font.Code)) + 16, 48, 126)
+					local w = math.clamp(math.ceil(measureText(txt, 13, Enum.Font.SourceSansSemibold)) + 16, 48, 126)
 					kBtn.Size = UDim2.fromOffset(w, 22)
 					kStroke.Color = if listening then X.Accent else X.InnerBorder
 				end
@@ -3744,7 +3744,7 @@ local MiorUI = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Position = UDim2.fromOffset(0, 0)
 				lbl.Size = if isSmall then UDim2.new(1, -96, 1, 0) else UDim2.new(1, 0, 0, 18)
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 14
 				lbl.TextColor3 = X.Text
 				lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3759,7 +3759,7 @@ local MiorUI = (function()
 				box.BackgroundColor3 = Color3.new(1, 1, 1)
 				box.BorderSizePixel = 0
 				box.ClearTextOnFocus = clearOnFocus == true
-				box.Font = Enum.Font.Code
+				box.Font = Enum.Font.SourceSansSemibold
 				box.TextSize = 13
 				box.TextColor3 = X.Purple
 				box.PlaceholderColor3 = X.Muted
@@ -3776,7 +3776,7 @@ local MiorUI = (function()
 						box.AnchorPoint = Vector2.new(1, 0.5)
 						box.Position = UDim2.new(1, 0, 0.5, 0)
 						box.TextXAlignment = Enum.TextXAlignment.Center
-						local w = math.clamp(math.ceil(measureText(box.Text ~= "" and box.Text or box.PlaceholderText, 13, Enum.Font.Code)) + 18, 48, 114)
+						local w = math.clamp(math.ceil(measureText(box.Text ~= "" and box.Text or box.PlaceholderText, 13, Enum.Font.SourceSansSemibold)) + 18, 48, 114)
 						box.Size = UDim2.fromOffset(w, 22)
 					else
 						box.AnchorPoint = Vector2.new(0, 0)
@@ -3823,7 +3823,7 @@ local MiorUI = (function()
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, -142, 1, 0)
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 14
 				lbl.TextColor3 = X.Text
 				lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3841,7 +3841,7 @@ local MiorUI = (function()
 				selBtn.Size = UDim2.fromOffset(134, 22)
 				selBtn.BackgroundColor3 = Color3.new(1, 1, 1)
 				selBtn.BorderSizePixel = 0
-				selBtn.Font = Enum.Font.Code
+				selBtn.Font = Enum.Font.SourceSansSemibold
 				selBtn.TextSize = 13
 				selBtn.TextColor3 = X.Purple
 				selBtn.TextTruncate = Enum.TextTruncate.AtEnd
@@ -3904,7 +3904,7 @@ local MiorUI = (function()
 						ob.BackgroundTransparency = if tostring(opt) == cur then 0 else 1
 						ob.BorderSizePixel = 0
 						ob.Size = UDim2.new(1, 0, 0, 20)
-						ob.Font = Enum.Font.Code
+						ob.Font = Enum.Font.SourceSansSemibold
 						ob.TextSize = 13
 						ob.TextColor3 = if tostring(opt) == cur then X.Accent else X.Text
 						ob.Text = tostring(opt)
@@ -3946,7 +3946,7 @@ local MiorUI = (function()
 				lbl.BackgroundTransparency = 1
 				lbl.Position = UDim2.fromOffset(0, 0)
 				lbl.Size = UDim2.new(1, -92, 0, 17)
-				lbl.Font = Enum.Font.Code
+				lbl.Font = Enum.Font.SourceSansSemibold
 				lbl.TextSize = 14
 				lbl.TextColor3 = X.Text
 				lbl.TextXAlignment = Enum.TextXAlignment.Left
@@ -3961,7 +3961,7 @@ local MiorUI = (function()
 				read.AnchorPoint = Vector2.new(1, 0)
 				read.Position = UDim2.new(1, 0, 0, 0)
 				read.Size = UDim2.fromOffset(90, 17)
-				read.Font = Enum.Font.Code
+				read.Font = Enum.Font.SourceSansSemibold
 				read.TextSize = 13
 				read.TextColor3 = X.Purple
 				read.TextXAlignment = Enum.TextXAlignment.Right
@@ -4067,7 +4067,7 @@ local MiorUI = (function()
 		local okEx, exName = pcall(identifyexecutor)
 		if okEx and exName and tostring(exName) ~= "" then execName = tostring(exName) end
 	end
-	library.title = '<font color="#eaeaf0">Sensational:</font> <font color="#c084fc">Hub</font> <font color="#a855f7">|</font> <font color="#34f08c">v2.1.0</font> <font color="#a855f7">|</font> <font color="#d8b4fe">' .. escRich(execName) .. '</font>'
+	library.title = '<font color="#ffffff">Sensational:</font> <font color="#c084fc">Hub</font> <font color="#a855f7">|</font> <font color="#34f08c">v2.1.0</font> <font color="#a855f7">|</font> <font color="#d8b4fe">' .. escRich(execName) .. '</font>'
 	local Notif = library:InitNotifications()
 	local Init = library:Init()
 	Init:UpdateKeybind(Enum.KeyCode.RightControl)
@@ -4449,7 +4449,7 @@ local function refreshStatsOverlay()
 		title.BackgroundTransparency = 1
 		title.Position = UDim2.fromOffset(10, 7)
 		title.Size = UDim2.new(1, -20, 0, 18)
-		title.Font = Enum.Font.Code
+		title.Font = Enum.Font.SourceSansSemibold
 		title.TextSize = 13
 		title.TextColor3 = Color3.fromRGB(224, 210, 255)
 		title.TextXAlignment = Enum.TextXAlignment.Left
@@ -4462,7 +4462,7 @@ local function refreshStatsOverlay()
 		body.BackgroundTransparency = 1
 		body.Position = UDim2.fromOffset(14, 32)
 		body.Size = UDim2.new(1, -28, 1, -38)
-		body.Font = Enum.Font.Code
+		body.Font = Enum.Font.SourceSansSemibold
 		body.TextSize = 12
 		body.TextColor3 = Color3.fromRGB(238, 234, 252)
 		body.TextXAlignment = Enum.TextXAlignment.Left
@@ -10797,7 +10797,7 @@ local function createEspEntry(target, info)
 	distanceLabel.AnchorPoint = Vector2.new(1, 0)
 	distanceLabel.Position = UDim2.new(1, -7, 0, 0)
 	distanceLabel.Size = UDim2.fromOffset(32, base.Y)
-	distanceLabel.Font = Enum.Font.Code
+	distanceLabel.Font = Enum.Font.SourceSansSemibold
 	distanceLabel.TextSize = ESP_STYLE.distanceSize
 	distanceLabel.TextColor3 = ESP_STYLE.muted
 	distanceLabel.TextStrokeColor3 = Color3.new(0, 0, 0)
