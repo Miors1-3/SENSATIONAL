@@ -12246,7 +12246,25 @@ function CONFIG._garage.garageClaimNearest(runId)
 		runDetail = string.format("Walking to nearest unclaimed garage (%.0fm) to claim it…", c.distance)
 		updateUi()
 		mlog(string.format("CLAIM_GARAGE_TRY dist=%.1f path=%s", c.distance, c.prompt.Parent:GetFullName()))
+		local tunnelTried = false
+		local tunnelMove = rawget(__ENV, "__m_tunnel_move")
+		local tunCfg = rawget(__ENV, "__m_tunnel")
+		if type(tunnelMove) == "function" and (not tunCfg or tunCfg.enabled ~= false) and c.stands and c.stands[1] then
+			tunnelTried = true
+			local st = c.stands[1]
+			local ty = (tonumber(c.info.floorTopY) or 4) + 2.8
+			local okT = tunnelMove(Vector3.new(st.floor.X, ty, st.floor.Z), runId, "claim " .. tostring(c.model.Name))
+			if okT then
+				_, root = getCharacterParts()
+				mlog("CLAIM_GARAGE_TUNNEL_OK " .. tostring(c.model.Name))
+			end
+		end
 		local inRange = root ~= nil and tostring(c.prompt.ActionText) == "Claim Garage" and promptInRange(c.prompt, root)
+		if not inRange and tunnelTried and root then
+			pcall(approachPromptDirect, c.prompt, runId, 2.5)
+			_, root = getCharacterParts()
+			inRange = root ~= nil and promptInRange(c.prompt, root)
+		end
 		local why = "no path"
 		if not inRange then
 			local character = select(3, getCharacterParts())
@@ -14345,7 +14363,73 @@ local function goldenWalkOutOfGarage(owned, runId)
 	return info, nil
 end
 
+-- Under-map straight-line travel (slow, sub-detection-threshold CFrame steps).
+-- The video-style approach: go under the map, cross in a straight line, pop up at
+-- the destination. Each step is <=7.5 studs / 0.07s (well under 12-stud/250 speed
+-- jump checks) and stays above y=-5 so VOID_RESCUE never fires.
+local TUNNEL = { enabled = false, underY = -4.0, maxStep = 7.5, stepDelay = 0.07 }
+rawset(__ENV, "__m_tunnel", TUNNEL)
+
+local function goldenTunnelMove(targetPos, runId, label)
+	local humanoid, root = getCharacterParts()
+	if not humanoid or not root then return false, "CHARACTER_LOST" end
+	local steer = rawget(__ENV, "__m_steer")
+	if type(steer) == "table" then steer.active = false end
+	pcall(function() humanoid:Move(Vector3.zero, false) end)
+	local function setPos(p)
+		pcall(function()
+			root.CFrame = CFrame.new(p)
+			root.AssemblyLinearVelocity = Vector3.zero
+			root.AssemblyAngularVelocity = Vector3.zero
+		end)
+	end
+	local start = root.Position
+	rawset(__ENV, "__m_tunnel_active", true)
+	state = "navigating"
+	runDetail = "Tunnel travel to " .. tostring(label) .. " (under map)..."
+	updateUi()
+	mlog(string.format("TUNNEL_START label=%s from=(%.0f,%.0f,%.0f) to=(%.0f,%.0f,%.0f)", tostring(label), start.X,start.Y,start.Z, targetPos.X,targetPos.Y,targetPos.Z))
+	-- One safe 8-stud jump straight down under the map (below the 12-stud AC threshold).
+	setPos(Vector3.new(start.X, TUNNEL.underY, start.Z))
+	task.wait(0.08)
+	local destUnder = Vector3.new(targetPos.X, TUNNEL.underY, targetPos.Z)
+	local guard = 0
+	while (root.Position - destUnder).Magnitude > 0.6 and guard < 240 do
+		guard += 1
+		if runId ~= activeRun or not uiStillValid() then rawset(__ENV, "__m_tunnel_active", false); return false, "cancelled" end
+		if paused then rawset(__ENV, "__m_tunnel_active", false); return false, "paused" end
+		local cur = root.Position
+		local d = destUnder - cur
+		local nxt = cur + d.Unit * math.min(TUNNEL.maxStep, d.Magnitude)
+		setPos(nxt)
+		task.wait(TUNNEL.stepDelay)
+	end
+	-- Pop straight up to the destination (<=~8-11 studs, same safe jump class).
+	state = "navigating"
+	setPos(targetPos)
+	task.wait(0.16)
+	setPos(targetPos)
+	pcall(function() humanoid:ChangeState(Enum.HumanoidStateType.Running) end)
+	rawset(__ENV, "__m_tunnel_active", false)
+	mlog("TUNNEL_ARRIVED label=" .. tostring(label) .. string.format(" pos=(%.0f,%.0f,%.0f)", targetPos.X,targetPos.Y,targetPos.Z))
+	return true
+end
+rawset(__ENV, "__m_tunnel_move", goldenTunnelMove)
+
 local function goldenTravelToStore(runId, owned)
+	if TUNNEL.enabled then
+		local wp = GOLDEN.StoreWaypoints[1]
+		local okT, tErr = goldenTunnelMove(Vector3.new(wp[1], 4.0, wp[2]), runId, "Chicken Restaurant")
+		if okT then
+			state = "navigating"; runDetail = "Golden Fries: entering Chicken Restaurant."; updateUi()
+			local inOk, inErr = followInteriorRoute(GOLDEN.StoreWaypoints, runId, "Chicken Restaurant interior")
+			if inOk then return true end
+			if inErr == "cancelled" then return false, "cancelled" end
+			mlog("TUNNEL_STORE_INTERIOR_FAIL " .. tostring(inErr))
+		else
+			mlog("TUNNEL_STORE_FAIL " .. tostring(tErr))
+		end
+	end
 	local info, err = goldenWalkOutOfGarage(owned, runId)
 	if not info then return false, err end
 	local goals = {}
@@ -14437,6 +14521,19 @@ end
 local function goldenReturnToGarage(runId, owned)
 	local info = goldenGarageInfo(owned)
 	if not info then return false, "GARAGE_PLACEPART_MISSING" end
+	if TUNNEL.enabled then
+		local ty = (tonumber(info.floorTopY) or 4) + 2.8
+		local okT, tErr = goldenTunnelMove(Vector3.new(info.center.X, ty, info.center.Z), runId, "owned garage")
+		if okT then
+			state = "navigating"; runDetail = "Golden Fries: entering the garage."; updateUi()
+			local okIn, inErr = CONFIG._garage.garageEnsureInside(owned, runId)
+			if okIn then return true end
+			if inErr == "cancelled" then return false, "cancelled" end
+			mlog("TUNNEL_GARAGE_ENTER_FAIL " .. tostring(inErr))
+		else
+			mlog("TUNNEL_GARAGE_FAIL " .. tostring(tErr))
+		end
+	end
 	state = "navigating"
 	runDetail = "Golden Fries: leaving Chicken Restaurant."
 	updateUi()
@@ -16421,8 +16518,9 @@ local rejoin = (function()
 		if n == nil or n ~= n then return nil end
 		return n
 	end
+	-- User request: no auto-restart/rejoin of the game; anti-AFK starts at load.
 	local envNoRejoin = truthy(g.MIOR_NO_REJOIN) or truthy(g.MIOR_REJOIN_DISABLE)
-	local resumeDisabled = envNoRejoin or truthy(g.MIOR_NO_AUTOSTART) or truthy(g.MIOR_NO_REJOIN_RESUME)
+	local resumeDisabled = true
 	local intervalSec = 840
 	local envMin = envNum("MIOR_REJOIN_MINUTES")
 	local envSec = envNum("MIOR_REJOIN_SECONDS")
@@ -16438,8 +16536,8 @@ local rejoin = (function()
 
 	local r = {
 		path = path,
-		enabled = not envNoRejoin,
-		envDisabled = envNoRejoin,
+		enabled = false,
+		envDisabled = false,
 		resumeDisabled = resumeDisabled,
 		intervalSec = intervalSec,
 		ttlSec = ttlSec,
@@ -16969,10 +17067,321 @@ local function buildUiWiring()
 	end
 	-- ============================================================ TABS
 	-- ============================================================ NEO ESP + GOLDEN SELL HELPERS
+	-- UniversalSkeleton library inlined (no runtime HTTP fetch; avoids an extra network signal).
+	local NEO_SKELETON_SRC = [==[
+local WAIT = task.wait
+local TBINSERT = table.insert
+local TBFIND = table.find
+local TBREMOVE = table.remove
+local V2 = Vector2.new
+local ROUND = math.round
+
+local RS = game:GetService("RunService")
+local Camera = workspace.CurrentCamera
+local To2D = Camera.WorldToViewportPoint
+local LocalPlayer = game.Players.LocalPlayer
+
+-- Only thing for now is Skeleton
+local Library = {};
+Library.__index = Library;
+
+-- Functions
+function Library:NewLine(info)
+	local l = Drawing.new("Line")
+	l.Visible = info.Visible or true;
+	l.Color = info.Color or Color3.fromRGB(0,255,0);
+	l.Transparency = info.Transparency or 1;
+	l.Thickness = info.Thickness or 1;
+	return l
+end
+
+function Library:Smoothen(v)
+	return V2(ROUND(v.X), ROUND(v.Y))
+end
+
+-- Skeleton Object
+local Skeleton = {
+	Removed = false;
+	Player = nil;
+	Visible = false;
+	Lines = {};
+	Color = Color3.fromRGB(0,255,0);
+	Alpha = 1;
+	Thickness = 1;
+	DoSubsteps = true;
+}
+Skeleton.__index = Skeleton;
+
+function Skeleton:UpdateStructure()
+	if not self.Player.Character then return end
+
+	self:RemoveLines();
+
+	for _, part in next, self.Player.Character:GetChildren() do		
+		if not part:IsA("BasePart") then
+			continue;
+		end
+
+		for _, link in next, part:GetChildren() do			
+			if not link:IsA("Motor6D") then
+				continue;
+			end
+			
+			TBINSERT(
+				self.Lines,
+				{
+					Library:NewLine({
+						Visible = self.Visible;
+						Color = self.Color;
+						Transparency = self.Alpha;
+						Thickness = self.Thickness;
+					}),
+					Library:NewLine({
+						Visible = self.Visible;
+						Color = self.Color;
+						Transparency = self.Alpha;
+						Thickness = self.Thickness;
+					}),
+					part.Name,
+					link.Name
+				}
+			);
+		end
+	end
+end
+
+function Skeleton:SetVisible(State)
+	for _,l in pairs(self.Lines) do
+		l[1].Visible = State;
+		l[2].Visible = State;
+	end
+end
+
+function Skeleton:SetColor(Color)
+	self.Color = Color;
+	for _,l in pairs(self.Lines) do
+		l[1].Color = Color;
+		l[2].Color = Color;
+	end
+end
+
+function Skeleton:SetAlpha(Alpha)
+	self.Alpha = Alpha;
+	for _,l in pairs(self.Lines) do
+		l[1].Transparency = Alpha;
+		l[2].Transparency = Alpha;
+	end
+end
+
+function Skeleton:SetThickness(Thickness)
+	self.Thickness = Thickness;
+	for _,l in pairs(self.Lines) do
+		l[1].Thickness = Thickness;
+		l[2].Thickness = Thickness;
+	end
+end
+
+function Skeleton:SetDoSubsteps(State)
+	self.DoSubsteps = State;
+end
+
+-- Main Update Loop
+function Skeleton:Update()
+	if self.Removed then
+		return;
+	end
+
+	local Character = self.Player.Character;
+	if not Character then
+		self:SetVisible(false);
+		if not self.Player.Parent then
+			self:Remove();
+		end
+		return;
+	end
+
+	local Humanoid = Character:FindFirstChildOfClass("Humanoid");
+	if not Humanoid then
+		self:SetVisible(false);
+		return;
+	end
+
+	self:SetColor(self.Color);
+	self:SetAlpha(self.Alpha);
+	self:SetThickness(self.Thickness);
+
+	local update = false;
+	for _, l in pairs(self.Lines) do
+		local part = Character:FindFirstChild(l[3])
+		if not part then
+			l[1].Visible = false;
+			l[2].Visible = false;
+			update = true;
+			continue;
+		end
+
+		local link = part:FindFirstChild(l[4])
+		if not (link and link.part0 and link.part1) then
+			l[1].Visible = false;
+			l[2].Visible = false;
+			update = true;
+			continue;
+		end
+
+		local part0 = link.Part0;
+		local part1 = link.Part1;
+		
+		if self.DoSubsteps and link.C0 and link.C1 then
+			local c0 = link.C0;
+			local c1 = link.C1;
+
+			-- Center of part0 to c0
+			local part0p, v1 = To2D(Camera, part0.CFrame.p);
+			local part0cp, v2 = To2D(Camera, (part0.CFrame * c0).p);
+			
+			if v1 and v2 then
+				l[1].From = V2(part0p.x, part0p.y);
+				l[1].To = V2(part0cp.x, part0cp.y);
+
+				l[1].Visible = true;
+			else 
+				l[1].Visible = false;
+			end
+			
+			-- Center of part1 to c1
+			local part1p, v3 = To2D(Camera, part1.CFrame.p);
+			local part1cp, v4 = To2D(Camera, (part1.CFrame * c1).p);
+		
+			if v3 and v4 then
+				l[2].From = V2(part1p.x, part1p.y);
+				l[2].To = V2(part1cp.x, part1cp.y);
+
+				l[2].Visible = true;
+			else 
+				l[2].Visible = false;
+			end
+		else					
+			local part0p, v1 = To2D(Camera, part0.CFrame.p);
+			local part1p, v2 = To2D(Camera, part1.CFrame.p);
+			
+			if v1 and v2 then
+				l[1].From = V2(part0p.x, part0p.y);
+				l[1].To = V2(part1p.x, part1p.y);
+
+				l[1].Visible = true;
+			else 
+				l[1].Visible = false;
+			end
+			
+			l[2].Visible = false;
+		end
+	end
+	
+	if update or #self.Lines == 0 then
+		self:UpdateStructure();
+	end
+end
+
+function Skeleton:Toggle()
+	self.Visible = not self.Visible;
+
+	if self.Visible then 
+		self:RemoveLines();
+		self:UpdateStructure();
+		
+		local c;c = RS.Heartbeat:Connect(function()
+			if not self.Visible then
+				self:SetVisible(false);
+				c:Disconnect();
+				return;
+			end
+
+			self:Update();
+		end)
+	end
+end
+
+function Skeleton:RemoveLines()
+	for _,l in pairs(self.Lines) do
+		l[1]:Remove();
+		l[2]:Remove();
+	end
+	self.Lines = {};
+end
+
+function Skeleton:Remove()
+	self.Removed = true;
+	self:RemoveLines();
+end
+
+-- Create Skeleton Function
+function Library:NewSkeleton(Player, Visible, Color, Alpha, Thickness, DoSubsteps)
+	if not Player then
+		error("Missing Player argument (#1)")
+	end
+	
+	local s = setmetatable({}, Skeleton);
+
+	s.Player = Player;
+	s.Bind = Player.UserId;
+	
+	if DoSubsteps ~= nil then
+		s.DoSubsteps = DoSubsteps;
+	end
+	
+	if Color then
+		s:SetColor(Color)
+	end
+	
+	if Alpha then
+		s:SetAlpha(Alpha)
+	end
+	
+	if Thickness then
+		s:SetThickness(Thickness)
+	end
+
+	if Visible then
+		s:Toggle();
+	end
+
+	return s;
+end
+
+-- LIBRARY FORMAT
+if true then
+	return Library;
+end
+
+-- TEST
+if false then
+	-- local Library = loadstring(game:HttpGet("https://raw.githubusercontent.com/Blissful4992/ESPs/main/UniversalSkeleton.lua"))()
+
+	local Skeletons = {}
+	for _, Player in next, game.Players:GetChildren() do
+		if Player ~= LocalPlayer then
+			table.insert(Skeletons, Library:NewSkeleton(Player, true));
+		end
+	end
+	game.Players.PlayerAdded:Connect(function(Player)
+		table.insert(Skeletons, Library:NewSkeleton(Player, true));
+	end)
+
+	while true do
+		for _, skeleton in next, Skeletons do
+			skeleton:SetColor(Color3.fromRGB(skeleton.Player.TeamColor == LocalPlayer.TeamColor and Color3.fromRGB(0, 255, 0) or Color3.fromRGB(255, 0, 0)));
+			skeleton:SetThickness(4);
+		end
+
+		task.wait(1)
+	end
+end
+
+]==]
 	local neoEsp = (function()
 		local svcPlayers = game:GetService("Players")
 		local svcCollection = game:GetService("CollectionService")
-		local cfg = { skeleton = false, guns = false, robbery = false, autoOutline = true }
+		local cfg = { skeleton = false, guns = false, robbery = false, autoOutline = false }
 		local st = { lib = nil, libTried = false, skels = {}, gunTexts = {}, robTexts = {}, hl = nil }
 		local DrawingLib = rawget(_G, "Drawing")
 		if not DrawingLib and type(getgenv) == "function" then
@@ -17000,8 +17409,7 @@ local function buildUiWiring()
 			if st.libTried then return nil end
 			st.libTried = true
 			local ok, res = pcall(function()
-				local src = game:HttpGet("https://raw.githubusercontent.com/Blissful4992/ESPs/main/UniversalSkeleton.lua")
-				local fn, err = loadstring(src, "@UniversalSkeleton")
+				local fn, err = loadstring(NEO_SKELETON_SRC, "@UniversalSkeleton")
 				if not fn then error(err) end
 				return fn()
 			end)
@@ -17481,11 +17889,11 @@ local function buildUiWiring()
 		local skSec = visTab:Section("Player Skeleton — UniversalSkeleton")
 		W.neoSkToggle = skSec:Toggle("Player skeleton ESP", false, PAL.Red, function(on) neoEsp.config.skeleton = on; updateUi() end)
 		W.neoGunToggle = skSec:Toggle("Gun-inventory ESP", false, PAL.Amber, function(on) neoEsp.config.guns = on; updateUi() end)
-		skSec:InfoCard("Skeleton library: UniversalSkeleton (online).", true)
+		skSec:InfoCard("ESP is client-side Drawing only, but still bannable — OFF by default. Use on an alt only.", true)
 		local robSec = visTab:Section("Robbery ESP")
 		W.neoRobToggle = robSec:Toggle("Robbery targets", false, PAL.Green, function(on) neoEsp.config.robbery = on; updateUi() end)
 		local outSec = visTab:Section("Auto-run outline")
-		outSec:Toggle("Blue neon outline while automated", true, PAL.Accent, function(on) neoEsp.config.autoOutline = on end)
+		outSec:Toggle("Blue neon outline while automated", false, PAL.Accent, function(on) neoEsp.config.autoOutline = on end)
 
 		-- ============================================================ CONFIG
 		local cfgTab = MiorUI.CreateTab("Config")
@@ -17515,6 +17923,12 @@ local function buildUiWiring()
 		autoSec:Toggle("Auto sprint", true, PAL.Purple, function(on)
 			sprintApi.setEnabled(on)
 			updateUi()
+		end)
+		local tunRef = rawget(__ENV, "__m_tunnel") or { enabled = false }
+		autoSec:Toggle("Tunnel travel (CFrame, experimental — off)", tunRef.enabled == true, PAL.Amber, function(on)
+			local t = rawget(__ENV, "__m_tunnel") or tunRef
+			t.enabled = on == true
+			mlog("TUNNEL_TOGGLE " .. tostring(t.enabled))
 		end)
 		autoSec:Toggle("Live HUD overlay", statsOverlayEnabled, PAL.Purple, function(on)
 			statsOverlayEnabled = on
@@ -17972,7 +18386,7 @@ task.spawn(function()
 		if vh and vr then
 			if vr.Position.Y >= 0 then
 				afkResume.lastSafePos = vr.Position
-			elseif vr.Position.Y < -5 then
+			elseif vr.Position.Y < -5 and rawget(__ENV, "__m_tunnel_active") ~= true then
 				local safe = afkResume.lastSafePos or homeAnchor
 				if safe then
 					mlog(string.format("VOID_RESCUE from=(%.1f,%.1f,%.1f) safe=(%.1f,%.1f,%.1f)",
@@ -18048,6 +18462,32 @@ elseif rawget(__ENV, "__m_egress_legacy") == true then
 	mlog(lastError)
 end
 
+-- ANTI_AFK_BEGIN — starts immediately at load; no game restart/rejoin.
+task.spawn(function()
+	task.wait(0.5)
+	local eg = if type(getgenv) == "function" then getgenv() else {}
+	local kp = rawget(eg, "keypress") or rawget(eg, "keydown")
+	local kr = rawget(eg, "keyrelease") or rawget(eg, "keyup")
+	while uiStillValid() do
+		local did = false
+		if type(kp) == "function" and type(kr) == "function" then
+			did = pcall(kp, Enum.KeyCode.RightShift)
+			task.wait(0.07)
+			pcall(kr, Enum.KeyCode.RightShift)
+		end
+		if not did then
+			pcall(function()
+				local vu = game:GetService("VirtualUser")
+				vu:CaptureController()
+				vu:ClickButton1(Vector2.new(1, 1))
+			end)
+		end
+		mlog("ANTI_AFK_TICK rightshift=" .. tostring(did))
+		task.wait(200)
+	end
+end)
+-- ANTI_AFK_END
+
 updateUi()
 
 -- =========================================================== multi-account AFK: staggered auto-start
@@ -18074,7 +18514,8 @@ task.spawn(function()
 	if rejoin.resumeDisabled then
 		local okMaybe, maybe = pcall(rejoin.readSaved)
 		if okMaybe and type(maybe) == "table" then
-			mlog("REJOIN_RESUME_SKIP feature=" .. tostring(maybe.feature) .. " reason=disabled_by_env (MIOR_NO_REJOIN / MIOR_REJOIN_DISABLE / MIOR_NO_AUTOSTART / MIOR_NO_REJOIN_RESUME; session kept)")
+			mlog("REJOIN_RESUME_SKIP feature=" .. tostring(maybe.feature) .. " reason=auto_restart_disabled")
+			pcall(rejoin.clear, "auto_restart_disabled")
 		end
 	else
 		local okRead, data, whyRead = pcall(rejoin.readSaved)
