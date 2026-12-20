@@ -1,26 +1,22 @@
-﻿# Sensational — Purple build
+﻿# Sensational — latest build
 
 Roblox UI/automation hub — desktop + mobile (Lynx / Delta).
 
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=40A731A4"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=16F75778"))()
 ```
 
-Or without cache-buster:
-
+Plain:
 ```lua
 loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua"))()
 ```
 
-## Latest deployed build
+## Latest build
 
-- Source: C:\Lynx\Workspace\Mior_Stage11_Overnight_Final.lua
-- SHA-256: 40A731A4ABCC04CD5B28378892A04F946342C7274FF639364B9A436A065C5C3E
-- Size: 620745 bytes
-- Deployed: 2026-12-19 19:09:45
-- Tabs: Fries, Home, Auto Box, Combat, Visuals, Config
-- Auto Box is Navigation-only; Wallphase removed.
-- Mobile: red S floating button, touch drag, responsive window.
-- Title uses your executor name automatically (Lynx / Delta).
+- SHA-256: 16F75778A8FAD0E4E53FD066135203D2DED29806BCFD60455B416BA21ACC0461
+- Size: 636880 bytes
+- Large pot takeout waits 190s; regular 130s.
+- Fence stuck: jump + sidestep recovery.
+- Brighter button text.

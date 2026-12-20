@@ -2790,7 +2790,7 @@ local CONFIG = {
 	WallPhasePauseMax = 0.05,
 	WallPhaseStealthGuard = false, -- Wallphase removed
 	WallPhaseWatchRadius = 90,
-	OilConfirmTimeout = 1.5,
+	OilConfirmTimeout = 3.5,
 	IngredientPerPressObserveSeconds = 0.7,
 	IngredientConfirmTimeout = 3,
 	PlaceConfirmTimeout = 4.0,
@@ -2845,8 +2845,15 @@ local function executorGlobal(name)
 end
 
 local MiorUI = (function()
-	-- Obsidian Black & Electric Purple UI library + MiorUI adapter.
-	-- High-contrast readable typography across every label, tab, badge, slider, and card.
+	-- Pixel-matched LTK Hub / xsx v2 UI library + MiorUI adapter (Purple Accent Edition).
+	-- Exact reference screenshot layout (588x400, neutral dark charcoal, zero extra chrome):
+	--   Outer border: 1px RGB(60,60,60) | Top accent: 1px bright purple RGB(168,85,247)
+	--   Window bg: vertical gradient RGB(34,34,34) -> RGB(28,28,28)
+	--   Title bar: 35px tall (y=2..36), Code 14px, bright readable text with purple Hub
+	--   TabRail: 152px wide at (7,36), 1px RGB(50,50,50) border, centered 22px tabs (active purple)
+	--   ContentPane: at (168,36), 9px gap, 1px RGB(50,50,50) border, 2px purple scrollbar
+	--   Buttons: 24px tall, 1px RGB(50,50,50) border, 34->27 vertical gradient
+	--   Checkboxes: 18x18 box, 1px RGB(50,50,50) border, 12x12 purple fill
 	-- Zero HttpGet, zero CoreGui parenting, zero InputObject.Target access.
 	local UIS = game:GetService("UserInputService")
 	local TextService = game:GetService("TextService")
@@ -2860,44 +2867,40 @@ local MiorUI = (function()
 		end
 	end)
 
-	-- Black & Purple Obsidian Palette (high-contrast readable text everywhere)
+	-- Exact screenshot charcoal surfaces + bright purple accent & readable high-contrast text
 	local X = {
-		Edge = Color3.fromRGB(58, 38, 92),
-		InnerBorder = Color3.fromRGB(46, 30, 74),
-		CardBorder = Color3.fromRGB(54, 36, 86),
-		Divider = Color3.fromRGB(82, 54, 132),
-		GradTop = Color3.fromRGB(16, 12, 23),
-		GradBot = Color3.fromRGB(8, 6, 12),
-		PanelTop = Color3.fromRGB(13, 10, 20),
-		PanelBot = Color3.fromRGB(7, 5, 11),
-		CardBg = Color3.fromRGB(20, 15, 31),
-		TabActiveBg = Color3.fromRGB(30, 20, 48),
-		CtrlTop = Color3.fromRGB(27, 20, 42),
-		CtrlBot = Color3.fromRGB(17, 12, 27),
-		CtrlHoverTop = Color3.fromRGB(42, 30, 66),
-		CtrlHoverBot = Color3.fromRGB(26, 18, 42),
-		CtrlPressTop = Color3.fromRGB(58, 40, 92),
-		CtrlPressBot = Color3.fromRGB(36, 24, 58),
-		TopAccent = Color3.fromRGB(178, 92, 255),
-		Accent = Color3.fromRGB(184, 106, 255),
-		AccentDeep = Color3.fromRGB(124, 58, 237),
-		AccentLight = Color3.fromRGB(216, 168, 255),
+		Edge = Color3.fromRGB(60, 60, 60),
+		InnerBorder = Color3.fromRGB(50, 50, 50),
+		Divider = Color3.fromRGB(66, 60, 78),
+		GradTop = Color3.fromRGB(34, 34, 34),
+		GradBot = Color3.fromRGB(28, 28, 28),
+		PanelTop = Color3.fromRGB(30, 30, 30),
+		PanelBot = Color3.fromRGB(26, 26, 26),
+		CtrlTop = Color3.fromRGB(34, 34, 34),
+		CtrlBot = Color3.fromRGB(27, 27, 27),
+		CtrlHoverTop = Color3.fromRGB(43, 39, 50),
+		CtrlHoverBot = Color3.fromRGB(34, 31, 40),
+		CtrlPressTop = Color3.fromRGB(52, 45, 64),
+		CtrlPressBot = Color3.fromRGB(40, 35, 49),
+		TopAccent = Color3.fromRGB(168, 85, 247),
+		Accent = Color3.fromRGB(192, 132, 252),
+		AccentFill = Color3.fromRGB(168, 85, 247),
 		Scrollbar = Color3.fromRGB(168, 85, 247),
-		Text = Color3.fromRGB(242, 239, 255),
-		TabInactive = Color3.fromRGB(212, 206, 234),
-		SectionText = Color3.fromRGB(224, 210, 255),
+		Text = Color3.fromRGB(234, 234, 240),
+		TabInactive = Color3.fromRGB(214, 214, 222),
+		SectionText = Color3.fromRGB(204, 153, 255),
 		TextBright = Color3.fromRGB(255, 255, 255),
-		Muted = Color3.fromRGB(198, 190, 226),
-		Green = Color3.fromRGB(74, 242, 161),
-		Amber = Color3.fromRGB(255, 204, 92),
-		Red = Color3.fromRGB(255, 102, 130),
-		Purple = Color3.fromRGB(206, 146, 255),
+		Muted = Color3.fromRGB(196, 178, 232),
+		Green = Color3.fromRGB(52, 240, 140),
+		Amber = Color3.fromRGB(255, 200, 82),
+		Red = Color3.fromRGB(255, 96, 118),
+		Purple = Color3.fromRGB(204, 153, 255),
 	}
 
 	local PAL = {
 		Bg = X.GradBot,
 		Sidebar = X.PanelTop,
-		Card = X.CardBg,
+		Card = X.PanelTop,
 		CardAlt = X.CtrlTop,
 		Border = X.Edge,
 		Text = X.Text,
@@ -2926,7 +2929,7 @@ local MiorUI = (function()
 	end
 
 	local function colToHex(col)
-		if typeof(col) ~= "Color3" then return "#f2efff" end
+		if typeof(col) ~= "Color3" then return "#eaeaf0" end
 		return string.format(
 			"#%02x%02x%02x",
 			math.clamp(math.floor(col.R * 255 + 0.5), 0, 255),
@@ -2944,12 +2947,12 @@ local MiorUI = (function()
 	end
 
 	local function fmtBadge(label, val, col)
-		return '<font color="#cfc6f2">' .. escRich(label) .. ': </font>' .. fmtRich(val, col or X.TextBright)
+		return '<font color="#c896ff">' .. escRich(label) .. ': </font>' .. fmtRich(val, col or X.TextBright)
 	end
 
 	local function corner(p, r)
 		local c = Instance.new("UICorner")
-		c.CornerRadius = UDim.new(0, r or 2)
+		c.CornerRadius = UDim.new(0, r or 1)
 		c.Parent = p
 		return c
 	end
@@ -2964,10 +2967,10 @@ local MiorUI = (function()
 		return s
 	end
 
-	local function addGrad(p, topCol, botCol, rot)
+	local function addGrad(p, topCol, botCol)
 		local g = Instance.new("UIGradient")
 		g.Color = ColorSequence.new(topCol or X.GradTop, botCol or X.GradBot)
-		g.Rotation = rot or 90
+		g.Rotation = 90
 		g.Parent = p
 		return g
 	end
@@ -2996,18 +2999,13 @@ local MiorUI = (function()
 	rootGui.Parent = UiParent
 	CoreGuiRoot = rootGui
 
-	-- =========================================================== Black & Purple Engine
+	-- =========================================================== Pixel-Matched LTK / xsx v2 Engine
 	local library = {
 		version = "2.1.0",
 		title = "Sensational",
 		fps = 60,
 		rank = "developer",
 	}
-
-	local headerPillLbl = nil
-	local footerRightLbl = nil
-	local footerLeftLbl = nil
-	local lastHeaderStatus = ""
 
 	do
 		local fpsSamples, fpsAccum = 0, 0
@@ -3019,9 +3017,6 @@ local MiorUI = (function()
 					library.fps = math.floor(fpsSamples / fpsAccum + 0.5)
 					fpsSamples = 0
 					fpsAccum = 0
-					if footerRightLbl and footerRightLbl.Parent then
-						footerRightLbl.Text = string.format('<font color="#c8bdf2">%d fps</font>  <font color="#7b5cb0">|</font>  <font color="#d8b4fe">RCtrl</font>', library.fps)
-					end
 				end
 			end
 		end))
@@ -3033,14 +3028,14 @@ local MiorUI = (function()
 	function library:GetJobId() return game.JobId end
 	function library:CheckIfLoaded() return game:IsLoaded() end
 
-	-- Bottom-right notification stack (black & purple)
+	-- Bottom-right notification stack matching exact charcoal + 1px purple accent style
 	local notifHolder = Instance.new("Frame")
 	notifHolder.Name = "NotifHolder"
 	notifHolder.BackgroundTransparency = 1
 	notifHolder.BorderSizePixel = 0
 	notifHolder.AnchorPoint = Vector2.new(1, 1)
 	notifHolder.Position = UDim2.new(1, -10, 1, -10)
-	notifHolder.Size = UDim2.fromOffset(330, 360)
+	notifHolder.Size = UDim2.fromOffset(320, 360)
 	notifHolder.ZIndex = 60
 	notifHolder.Parent = rootGui
 	local notifLayout = Instance.new("UIListLayout")
@@ -3063,10 +3058,10 @@ local MiorUI = (function()
 			local edge = Instance.new("Frame")
 			edge.BackgroundColor3 = X.Edge
 			edge.BorderSizePixel = 0
-			edge.Size = UDim2.fromOffset(math.clamp(math.ceil(measureText(text, 13, Enum.Font.Code)) + 28, 150, 324), 30)
+			edge.Size = UDim2.fromOffset(math.clamp(math.ceil(measureText(text, 13, Enum.Font.Code)) + 24, 140, 316), 28)
 			edge.ZIndex = 61
 			edge.Parent = notifHolder
-			corner(edge, 3)
+			corner(edge, 1)
 
 			local bg = Instance.new("Frame")
 			bg.BackgroundColor3 = Color3.new(1, 1, 1)
@@ -3076,20 +3071,20 @@ local MiorUI = (function()
 			bg.Size = UDim2.new(1, -2, 1, -2)
 			bg.ZIndex = 62
 			bg.Parent = edge
-			corner(bg, 2)
+			corner(bg, 1)
 			addGrad(bg, X.GradTop, X.GradBot)
 
 			local bar = Instance.new("Frame")
 			bar.BackgroundColor3 = accent
 			bar.BorderSizePixel = 0
-			bar.Size = UDim2.new(1, 0, 0, 2)
+			bar.Size = UDim2.new(1, 0, 0, 1)
 			bar.ZIndex = 64
 			bar.Parent = bg
 
 			local lbl = Instance.new("TextLabel")
 			lbl.BackgroundTransparency = 1
-			lbl.Position = UDim2.fromOffset(10, 2)
-			lbl.Size = UDim2.new(1, -20, 1, -2)
+			lbl.Position = UDim2.fromOffset(8, 1)
+			lbl.Size = UDim2.new(1, -16, 1, -1)
 			lbl.Font = Enum.Font.Code
 			lbl.TextSize = 13
 			lbl.TextColor3 = X.TextBright
@@ -3115,7 +3110,7 @@ local MiorUI = (function()
 		return nApi
 	end
 
-	-- Main Window (596x420 obsidian black & electric purple frame)
+	-- Main LTK/xsx v2 Window (exact 588x400 pixel layout from reference screenshots)
 	local toggleKey = Enum.KeyCode.RightControl
 	local openDropdown = nil
 
@@ -3129,10 +3124,9 @@ local MiorUI = (function()
 	function library:Init()
 		local cam = workspace.CurrentCamera
 		local vp = if cam then cam.ViewportSize else Vector2.new(1280, 720)
-		local WIN_W = math.clamp(vp.X - 24, 340, 596)
-		local WIN_H = math.clamp(vp.Y - 24, 260, 420)
-		local TITLE_H = 36
-		local FOOTER_H = 22
+		local WIN_W = math.clamp(vp.X - 24, 340, 588)
+		local WIN_H = math.clamp(vp.Y - 24, 260, 400)
+		local TITLE_H = 35
 		local RAIL_W = if WIN_W < 480 then 104 else 152
 
 		local edge = Instance.new("Frame")
@@ -3145,9 +3139,9 @@ local MiorUI = (function()
 		edge.Position = UDim2.fromOffset(math.max(8, math.floor((vp.X - WIN_W) * 0.5)), math.max(8, math.floor((vp.Y - WIN_H) * 0.5)))
 		edge.ZIndex = 10
 		edge.Parent = rootGui
-		corner(edge, 3)
+		corner(edge, 1)
 
-		-- Mobile-only discreet reopen toggle (invisible on PC/desktop)
+		-- Mobile-only discreet reopen toggle (invisible on PC/desktop so screen matches reference 100%)
 		if UIS.TouchEnabled and not UIS.KeyboardEnabled then
 			local menuFab = Instance.new("TextButton")
 			menuFab.Name = "MenuToggle"
@@ -3155,17 +3149,17 @@ local MiorUI = (function()
 			menuFab.AutoButtonColor = false
 			menuFab.BackgroundColor3 = Color3.new(1, 1, 1)
 			menuFab.BorderSizePixel = 0
-			menuFab.Size = UDim2.fromOffset(32, 32)
+			menuFab.Size = UDim2.fromOffset(30, 30)
 			menuFab.AnchorPoint = Vector2.new(1, 0)
 			menuFab.Position = UDim2.new(1, -10, 0, 56)
 			menuFab.Font = Enum.Font.Code
 			menuFab.TextSize = 15
-			menuFab.TextColor3 = X.AccentLight
+			menuFab.TextColor3 = X.Accent
 			menuFab.Text = "S"
 			menuFab.ZIndex = 30
 			menuFab.Parent = rootGui
-			corner(menuFab, 3)
-			stroke(menuFab, X.Accent, 1, 0)
+			corner(menuFab, 2)
+			stroke(menuFab, X.InnerBorder, 1, 0)
 			addGrad(menuFab, X.CtrlTop, X.CtrlBot)
 			menuFab.Activated:Connect(function()
 				if edge and edge.Parent then edge.Visible = not edge.Visible end
@@ -3183,50 +3177,33 @@ local MiorUI = (function()
 		bg.Size = UDim2.new(1, -2, 1, -2)
 		bg.ZIndex = 11
 		bg.Parent = edge
-		corner(bg, 2)
+		corner(bg, 1)
 		addGrad(bg, X.GradTop, X.GradBot)
 
-		-- Signature 2px electric purple gradient accent bar along top edge
+		-- Exact 1 px purple accent line along the top edge (matching reference y=1 line)
 		local accentBar = Instance.new("Frame")
 		accentBar.Name = "TopAccent"
-		accentBar.BackgroundColor3 = Color3.new(1, 1, 1)
+		accentBar.BackgroundColor3 = X.TopAccent
 		accentBar.BorderSizePixel = 0
 		accentBar.Position = UDim2.fromOffset(0, 0)
-		accentBar.Size = UDim2.new(1, 0, 0, 2)
+		accentBar.Size = UDim2.new(1, 0, 0, 1)
 		accentBar.ZIndex = 15
 		accentBar.Parent = bg
-		local accGrad = Instance.new("UIGradient")
-		accGrad.Color = ColorSequence.new({
-			ColorSequenceKeypoint.new(0, Color3.fromRGB(124, 58, 237)),
-			ColorSequenceKeypoint.new(0.5, Color3.fromRGB(208, 138, 255)),
-			ColorSequenceKeypoint.new(1, Color3.fromRGB(124, 58, 237)),
-		})
-		accGrad.Parent = accentBar
 
-		-- Soft purple under-glow hairline beneath top accent
-		local glowLine = Instance.new("Frame")
-		glowLine.BackgroundColor3 = X.Accent
-		glowLine.BackgroundTransparency = 0.72
-		glowLine.BorderSizePixel = 0
-		glowLine.Position = UDim2.fromOffset(0, 2)
-		glowLine.Size = UDim2.new(1, 0, 0, 1)
-		glowLine.ZIndex = 14
-		glowLine.Parent = bg
-
-		-- Title bar (drag handle)
+		-- Title bar (drag handle, exact 35px height below 1px top line)
 		local titleBar = Instance.new("Frame")
 		titleBar.Name = "TitleBar"
 		titleBar.Active = true
 		titleBar.BackgroundTransparency = 1
-		titleBar.Position = UDim2.fromOffset(0, 2)
+		titleBar.Position = UDim2.fromOffset(0, 1)
 		titleBar.Size = UDim2.new(1, 0, 0, TITLE_H)
 		titleBar.ZIndex = 13
 		titleBar.Parent = bg
 
 		local titleLbl = Instance.new("TextLabel")
 		titleLbl.BackgroundTransparency = 1
-		titleLbl.Position = UDim2.fromOffset(10, 0)
-		titleLbl.Size = UDim2.new(1, -180, 1, 0)
+		titleLbl.Position = UDim2.fromOffset(9, 0)
+		titleLbl.Size = UDim2.new(1, -18, 1, 0)
 		titleLbl.Font = Enum.Font.Code
 		titleLbl.TextSize = 14
 		titleLbl.TextColor3 = X.TextBright
@@ -3236,33 +3213,6 @@ local MiorUI = (function()
 		titleLbl.Text = tostring(library.title or "Sensational")
 		titleLbl.ZIndex = 14
 		titleLbl.Parent = titleBar
-
-		-- Compact live status pill on the right side of the title bar
-		local pillFrame = Instance.new("Frame")
-		pillFrame.Name = "StatusPill"
-		pillFrame.AnchorPoint = Vector2.new(1, 0.5)
-		pillFrame.Position = UDim2.new(1, -8, 0.5, 0)
-		pillFrame.Size = UDim2.fromOffset(162, 20)
-		pillFrame.BackgroundColor3 = X.CardBg
-		pillFrame.BorderSizePixel = 0
-		pillFrame.ZIndex = 14
-		pillFrame.Parent = titleBar
-		corner(pillFrame, 3)
-		stroke(pillFrame, X.CardBorder, 1, 0)
-
-		headerPillLbl = Instance.new("TextLabel")
-		headerPillLbl.BackgroundTransparency = 1
-		headerPillLbl.Position = UDim2.fromOffset(6, 0)
-		headerPillLbl.Size = UDim2.new(1, -12, 1, 0)
-		headerPillLbl.Font = Enum.Font.Code
-		headerPillLbl.TextSize = 12
-		headerPillLbl.TextColor3 = X.TextBright
-		headerPillLbl.TextXAlignment = Enum.TextXAlignment.Center
-		headerPillLbl.TextYAlignment = Enum.TextYAlignment.Center
-		headerPillLbl.RichText = true
-		headerPillLbl.Text = '<font color="#ffcc5c">INIT</font> <font color="#7b5cb0">|</font> <font color="#f2efff">READY</font>'
-		headerPillLbl.ZIndex = 15
-		headerPillLbl.Parent = pillFrame
 
 		-- Safe dragging (zero InputObject.Target access, zero leaked globals)
 		local dragging = false
@@ -3304,16 +3254,16 @@ local MiorUI = (function()
 			end
 		end))
 
-		-- Left bordered obsidian tab rail
+		-- Left bordered tab rail (exact x=7, y=36 inside bg => screen x=8, y=37; 152px wide)
 		local railFrame = Instance.new("Frame")
 		railFrame.Name = "TabRail"
 		railFrame.BackgroundColor3 = Color3.new(1, 1, 1)
 		railFrame.BorderSizePixel = 0
-		railFrame.Position = UDim2.fromOffset(7, TITLE_H + 3)
-		railFrame.Size = UDim2.new(0, RAIL_W, 1, -(TITLE_H + FOOTER_H + 8))
+		railFrame.Position = UDim2.fromOffset(7, TITLE_H + 1)
+		railFrame.Size = UDim2.new(0, RAIL_W, 1, -(TITLE_H + 4))
 		railFrame.ZIndex = 12
 		railFrame.Parent = bg
-		corner(railFrame, 2)
+		corner(railFrame, 1)
 		stroke(railFrame, X.InnerBorder, 1, 0)
 		addGrad(railFrame, X.PanelTop, X.PanelBot)
 
@@ -3334,69 +3284,28 @@ local MiorUI = (function()
 		local railPad = Instance.new("UIPadding")
 		railPad.PaddingTop = UDim.new(0, 7)
 		railPad.PaddingBottom = UDim.new(0, 7)
-		railPad.PaddingLeft = UDim.new(0, 6)
-		railPad.PaddingRight = UDim.new(0, 6)
+		railPad.PaddingLeft = UDim.new(0, 4)
+		railPad.PaddingRight = UDim.new(0, 4)
 		railPad.Parent = railScroll
 		local railLayout = Instance.new("UIListLayout")
 		railLayout.FillDirection = Enum.FillDirection.Vertical
 		railLayout.SortOrder = Enum.SortOrder.LayoutOrder
-		railLayout.Padding = UDim.new(0, 3)
+		railLayout.Padding = UDim.new(0, 0)
 		railLayout.Parent = railScroll
 
-		-- Right bordered obsidian content pane
+		-- Right bordered content pane (9px gap from rail, 4px right/bottom margin)
 		local paneFrame = Instance.new("Frame")
 		paneFrame.Name = "ContentPane"
 		paneFrame.BackgroundColor3 = Color3.new(1, 1, 1)
 		paneFrame.BorderSizePixel = 0
 		paneFrame.ClipsDescendants = true
-		paneFrame.Position = UDim2.fromOffset(RAIL_W + 15, TITLE_H + 3)
-		paneFrame.Size = UDim2.new(1, -(RAIL_W + 22), 1, -(TITLE_H + FOOTER_H + 8))
+		paneFrame.Position = UDim2.fromOffset(RAIL_W + 16, TITLE_H + 1)
+		paneFrame.Size = UDim2.new(1, -(RAIL_W + 21), 1, -(TITLE_H + 4))
 		paneFrame.ZIndex = 12
 		paneFrame.Parent = bg
-		corner(paneFrame, 2)
+		corner(paneFrame, 1)
 		stroke(paneFrame, X.InnerBorder, 1, 0)
 		addGrad(paneFrame, X.PanelTop, X.PanelBot)
-
-		-- Slim bottom status footer inside the window
-		local footer = Instance.new("Frame")
-		footer.Name = "Footer"
-		footer.BackgroundColor3 = X.PanelBot
-		footer.BorderSizePixel = 0
-		footer.AnchorPoint = Vector2.new(0, 1)
-		footer.Position = UDim2.new(0, 7, 1, -4)
-		footer.Size = UDim2.new(1, -14, 0, FOOTER_H - 2)
-		footer.ZIndex = 13
-		footer.Parent = bg
-		corner(footer, 2)
-		stroke(footer, X.InnerBorder, 1, 0)
-
-		footerLeftLbl = Instance.new("TextLabel")
-		footerLeftLbl.BackgroundTransparency = 1
-		footerLeftLbl.Position = UDim2.fromOffset(8, 0)
-		footerLeftLbl.Size = UDim2.new(1, -138, 1, 0)
-		footerLeftLbl.Font = Enum.Font.Code
-		footerLeftLbl.TextSize = 11
-		footerLeftLbl.TextColor3 = X.Muted
-		footerLeftLbl.TextXAlignment = Enum.TextXAlignment.Left
-		footerLeftLbl.TextTruncate = Enum.TextTruncate.AtEnd
-		footerLeftLbl.RichText = true
-		footerLeftLbl.Text = '<font color="#d8b4fe">' .. escRich(library:GetUsername()) .. '</font> <font color="#7b5cb0">|</font> <font color="#c8bdf2">Sprint: Auto</font>'
-		footerLeftLbl.ZIndex = 14
-		footerLeftLbl.Parent = footer
-
-		footerRightLbl = Instance.new("TextLabel")
-		footerRightLbl.BackgroundTransparency = 1
-		footerRightLbl.AnchorPoint = Vector2.new(1, 0)
-		footerRightLbl.Position = UDim2.new(1, -8, 0, 0)
-		footerRightLbl.Size = UDim2.fromOffset(124, FOOTER_H - 2)
-		footerRightLbl.Font = Enum.Font.Code
-		footerRightLbl.TextSize = 11
-		footerRightLbl.TextColor3 = X.Muted
-		footerRightLbl.TextXAlignment = Enum.TextXAlignment.Right
-		footerRightLbl.RichText = true
-		footerRightLbl.Text = '<font color="#c8bdf2">60 fps</font>  <font color="#7b5cb0">|</font>  <font color="#d8b4fe">RCtrl</font>'
-		footerRightLbl.ZIndex = 14
-		footerRightLbl.Parent = footer
 
 		local tabs = {}
 		local activeTab = nil
@@ -3407,9 +3316,7 @@ local MiorUI = (function()
 			for _, other in ipairs(tabs) do
 				local on = other == t
 				other.page.Visible = on
-				other.btn.TextColor3 = if on then X.AccentLight else X.TabInactive
-				other.btn.BackgroundTransparency = if on then 0 else 1
-				if other.bar then other.bar.Visible = on end
+				other.btn.TextColor3 = if on then X.Accent else X.TabInactive
 			end
 		end
 
@@ -3431,10 +3338,9 @@ local MiorUI = (function()
 			tBtn.Name = "Tab_" .. tostring(tabName)
 			tBtn.Active = true
 			tBtn.AutoButtonColor = false
-			tBtn.BackgroundColor3 = X.TabActiveBg
 			tBtn.BackgroundTransparency = 1
 			tBtn.BorderSizePixel = 0
-			tBtn.Size = UDim2.new(1, 0, 0, 24)
+			tBtn.Size = UDim2.new(1, 0, 0, 22)
 			tBtn.Font = Enum.Font.Code
 			tBtn.TextSize = 14
 			tBtn.TextColor3 = X.TabInactive
@@ -3445,19 +3351,6 @@ local MiorUI = (function()
 			tBtn.LayoutOrder = idx
 			tBtn.ZIndex = 14
 			tBtn.Parent = railScroll
-			corner(tBtn, 2)
-
-			local tBar = Instance.new("Frame")
-			tBar.Name = "ActiveBar"
-			tBar.BackgroundColor3 = X.Accent
-			tBar.BorderSizePixel = 0
-			tBar.AnchorPoint = Vector2.new(0, 0.5)
-			tBar.Position = UDim2.new(0, 0, 0.5, 0)
-			tBar.Size = UDim2.fromOffset(2, 16)
-			tBar.Visible = false
-			tBar.ZIndex = 15
-			tBar.Parent = tBtn
-			corner(tBar, 1)
 
 			local page = Instance.new("ScrollingFrame")
 			page.Name = "Page_" .. tostring(tabName)
@@ -3478,8 +3371,8 @@ local MiorUI = (function()
 			local pPad = Instance.new("UIPadding")
 			pPad.PaddingTop = UDim.new(0, 8)
 			pPad.PaddingBottom = UDim.new(0, 10)
-			pPad.PaddingLeft = UDim.new(0, 10)
-			pPad.PaddingRight = UDim.new(0, 12)
+			pPad.PaddingLeft = UDim.new(0, 9)
+			pPad.PaddingRight = UDim.new(0, 11)
 			pPad.Parent = page
 			local pLayout = Instance.new("UIListLayout")
 			pLayout.FillDirection = Enum.FillDirection.Vertical
@@ -3487,20 +3380,14 @@ local MiorUI = (function()
 			pLayout.Padding = UDim.new(0, 7)
 			pLayout.Parent = page
 
-			local rec = { btn = tBtn, page = page, bar = tBar }
+			local rec = { btn = tBtn, page = page }
 			tabs[idx] = rec
 			tBtn.MouseButton1Click:Connect(function() selectTab(rec) end)
 			tBtn.MouseEnter:Connect(function()
-				if activeTab ~= rec then
-					tBtn.TextColor3 = X.TextBright
-					tBtn.BackgroundTransparency = 0.55
-				end
+				if activeTab ~= rec then tBtn.TextColor3 = X.TextBright end
 			end)
 			tBtn.MouseLeave:Connect(function()
-				if activeTab ~= rec then
-					tBtn.TextColor3 = X.TabInactive
-					tBtn.BackgroundTransparency = 1
-				end
+				if activeTab ~= rec then tBtn.TextColor3 = X.TabInactive end
 			end)
 			if idx == 1 then selectTab(rec) end
 
@@ -3520,7 +3407,7 @@ local MiorUI = (function()
 				pcall(function() page:Destroy() end)
 			end
 
-			-- Section header with glowing lavender title + violet horizontal divider
+			-- Section header written in bright purple with 1px trailing horizontal divider
 			function tabApi:NewSection(secTitle)
 				local row = Instance.new("Frame")
 				row.BackgroundTransparency = 1
@@ -3529,19 +3416,9 @@ local MiorUI = (function()
 				row.ZIndex = 14
 				row.Parent = page
 
-				local dot = Instance.new("Frame")
-				dot.AnchorPoint = Vector2.new(0, 0.5)
-				dot.Position = UDim2.new(0, 0, 0.5, 0)
-				dot.Size = UDim2.fromOffset(4, 4)
-				dot.BackgroundColor3 = X.Accent
-				dot.BorderSizePixel = 0
-				dot.ZIndex = 15
-				dot.Parent = row
-				corner(dot, 2)
-
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
-				lbl.Position = UDim2.fromOffset(9, 0)
+				lbl.Position = UDim2.fromOffset(0, 0)
 				lbl.Font = Enum.Font.Code
 				lbl.TextSize = 13
 				lbl.TextColor3 = X.SectionText
@@ -3562,8 +3439,8 @@ local MiorUI = (function()
 				local function layoutSec()
 					local tw = math.ceil(measureText(lbl.Text, 13, Enum.Font.Code))
 					lbl.Size = UDim2.fromOffset(tw + 2, 18)
-					line.Position = UDim2.new(0, tw + 16, 0.5, 0)
-					line.Size = UDim2.new(1, -(tw + 16), 0, 1)
+					line.Position = UDim2.new(0, tw + 7, 0.5, 0)
+					line.Size = UDim2.new(1, -(tw + 7), 0, 1)
 				end
 				layoutSec()
 
@@ -3575,50 +3452,8 @@ local MiorUI = (function()
 				}
 			end
 
-			-- Framed high-contrast RichText card (for InfoCard & Badge)
-			function tabApi:NewLabel(text, align, boxed)
-				if boxed then
-					local card = Instance.new("Frame")
-					card.BackgroundColor3 = X.CardBg
-					card.BorderSizePixel = 0
-					card.Size = UDim2.new(1, 0, 0, 0)
-					card.AutomaticSize = Enum.AutomaticSize.Y
-					card.LayoutOrder = nextOrder()
-					card.ZIndex = 14
-					card.Parent = page
-					corner(card, 2)
-					stroke(card, X.CardBorder, 1, 0)
-					local pad = Instance.new("UIPadding")
-					pad.PaddingTop = UDim.new(0, 5)
-					pad.PaddingBottom = UDim.new(0, 5)
-					pad.PaddingLeft = UDim.new(0, 8)
-					pad.PaddingRight = UDim.new(0, 8)
-					pad.Parent = card
-
-					local lbl = Instance.new("TextLabel")
-					lbl.BackgroundTransparency = 1
-					lbl.Size = UDim2.new(1, 0, 0, 0)
-					lbl.AutomaticSize = Enum.AutomaticSize.Y
-					lbl.Font = Enum.Font.Code
-					lbl.TextSize = 13
-					lbl.TextColor3 = X.Text
-					lbl.TextWrapped = true
-					lbl.RichText = true
-					lbl.TextYAlignment = Enum.TextYAlignment.Top
-					lbl.TextXAlignment = if align == "center"
-						then Enum.TextXAlignment.Center
-						elseif align == "right" then Enum.TextXAlignment.Right
-						else Enum.TextXAlignment.Left
-					lbl.Text = tostring(text or "")
-					lbl.ZIndex = 15
-					lbl.Parent = card
-					return {
-						Text = function(_, nt) lbl.Text = tostring(nt or "") end,
-						Hide = function() card.Visible = false end,
-						Show = function() card.Visible = true end,
-						Remove = function() pcall(function() card:Destroy() end) end,
-					}
-				end
+			-- Clean high-contrast RichText label (matches screenshot layout directly, zero dark text)
+			function tabApi:NewLabel(text, align)
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
 				lbl.Size = UDim2.new(1, 0, 0, 0)
@@ -3645,7 +3480,7 @@ local MiorUI = (function()
 				}
 			end
 
-			-- 18x18 bordered obsidian checkbox with purple gradient fill + crisp check mark
+			-- Exact 18x18 bordered square checkbox toggle (from reference screenshots) with purple active fill
 			function tabApi:NewToggle(text, defaultVal, cb)
 				local val = defaultVal == true
 				local fn = cb
@@ -3654,7 +3489,7 @@ local MiorUI = (function()
 				row.AutoButtonColor = false
 				row.BackgroundTransparency = 1
 				row.BorderSizePixel = 0
-				row.Size = UDim2.new(1, 0, 0, 22)
+				row.Size = UDim2.new(1, 0, 0, 20)
 				row.Text = ""
 				row.LayoutOrder = nextOrder()
 				row.ZIndex = 14
@@ -3668,31 +3503,20 @@ local MiorUI = (function()
 				box.BorderSizePixel = 0
 				box.ZIndex = 15
 				box.Parent = row
-				corner(box, 3)
+				corner(box, 2)
 				local boxStroke = stroke(box, X.InnerBorder, 1, 0)
 				addGrad(box, X.CtrlTop, X.CtrlBot)
 
 				local fill = Instance.new("Frame")
 				fill.AnchorPoint = Vector2.new(0.5, 0.5)
 				fill.Position = UDim2.fromScale(0.5, 0.5)
-				fill.Size = UDim2.fromOffset(14, 14)
-				fill.BackgroundColor3 = Color3.new(1, 1, 1)
+				fill.Size = UDim2.fromOffset(12, 12)
+				fill.BackgroundColor3 = X.AccentFill
 				fill.BorderSizePixel = 0
 				fill.Visible = val
 				fill.ZIndex = 16
 				fill.Parent = box
-				corner(fill, 2)
-				addGrad(fill, X.AccentLight, X.AccentDeep)
-
-				local chk = Instance.new("TextLabel")
-				chk.BackgroundTransparency = 1
-				chk.Size = UDim2.fromScale(1, 1)
-				chk.Font = Enum.Font.Code
-				chk.TextSize = 12
-				chk.TextColor3 = X.TextBright
-				chk.Text = "v"
-				chk.ZIndex = 17
-				chk.Parent = fill
+				corner(fill, 1)
 
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
@@ -3711,18 +3535,18 @@ local MiorUI = (function()
 
 				local function render()
 					fill.Visible = val
-					boxStroke.Color = if val then X.Accent else X.CardBorder
-					lbl.TextColor3 = if val then X.TextBright else X.Text
+					boxStroke.Color = if val then X.Accent else X.InnerBorder
+					lbl.TextColor3 = if val then X.Purple else X.Text
 				end
 				render()
 
 				row.MouseEnter:Connect(function()
-					lbl.TextColor3 = X.TextBright
+					lbl.TextColor3 = if val then X.Purple else X.TextBright
 					if not val then boxStroke.Color = X.Accent end
 				end)
 				row.MouseLeave:Connect(function()
-					lbl.TextColor3 = if val then X.TextBright else X.Text
-					boxStroke.Color = if val then X.Accent else X.CardBorder
+					lbl.TextColor3 = if val then X.Purple else X.Text
+					boxStroke.Color = if val then X.Accent else X.InnerBorder
 				end)
 				row.MouseButton1Click:Connect(function()
 					val = not val
@@ -3749,11 +3573,11 @@ local MiorUI = (function()
 				return tApi
 			end
 
-			-- Full-width 25px obsidian-purple bordered button + AddButton
+			-- Full-width 24px bordered button with subtle 34->27 vertical gradient + AddButton
 			function tabApi:NewButton(text, cb)
 				local holder = Instance.new("Frame")
 				holder.BackgroundTransparency = 1
-				holder.Size = UDim2.new(1, 0, 0, 25)
+				holder.Size = UDim2.new(1, 0, 0, 24)
 				holder.LayoutOrder = nextOrder()
 				holder.ZIndex = 14
 				holder.Parent = page
@@ -3780,23 +3604,23 @@ local MiorUI = (function()
 					b.BorderSizePixel = 0
 					b.Font = Enum.Font.Code
 					b.TextSize = 14
-					b.TextColor3 = X.TextBright
+					b.TextColor3 = Color3.fromRGB(255, 255, 255)
 					b.TextTruncate = Enum.TextTruncate.AtEnd
 					b.RichText = true
 					b.Text = tostring(bText or "")
 					b.ZIndex = 15
 					b.Parent = holder
-					corner(b, 3)
-					local st = stroke(b, X.CardBorder, 1, 0)
+					corner(b, 2)
+					local st = stroke(b, X.InnerBorder, 1, 0)
 					local gr = addGrad(b, X.CtrlTop, X.CtrlBot)
 					b.MouseEnter:Connect(function()
 						gr.Color = ColorSequence.new(X.CtrlHoverTop, X.CtrlHoverBot)
 						st.Color = X.Accent
-						b.TextColor3 = X.TextBright
+						b.TextColor3 = X.Purple
 					end)
 					b.MouseLeave:Connect(function()
 						gr.Color = ColorSequence.new(X.CtrlTop, X.CtrlBot)
-						st.Color = X.CardBorder
+						st.Color = X.InnerBorder
 						b.TextColor3 = X.TextBright
 					end)
 					b.MouseButton1Down:Connect(function()
@@ -3864,19 +3688,19 @@ local MiorUI = (function()
 				kBtn.BorderSizePixel = 0
 				kBtn.Font = Enum.Font.Code
 				kBtn.TextSize = 13
-				kBtn.TextColor3 = X.TextBright
+				kBtn.TextColor3 = X.Purple
 				kBtn.ZIndex = 15
 				kBtn.Parent = row
-				corner(kBtn, 3)
-				local kStroke = stroke(kBtn, X.CardBorder, 1, 0)
+				corner(kBtn, 2)
+				local kStroke = stroke(kBtn, X.InnerBorder, 1, 0)
 				addGrad(kBtn, X.CtrlTop, X.CtrlBot)
 
 				local function paintKey()
 					local txt = if listening then "..." else tostring(curKey.Name)
 					kBtn.Text = txt
-					local w = math.clamp(math.ceil(measureText(txt, 13, Enum.Font.Code)) + 16, 52, 126)
+					local w = math.clamp(math.ceil(measureText(txt, 13, Enum.Font.Code)) + 16, 48, 126)
 					kBtn.Size = UDim2.fromOffset(w, 22)
-					kStroke.Color = if listening then X.Accent else X.CardBorder
+					kStroke.Color = if listening then X.Accent else X.InnerBorder
 				end
 				paintKey()
 
@@ -3937,14 +3761,14 @@ local MiorUI = (function()
 				box.ClearTextOnFocus = clearOnFocus == true
 				box.Font = Enum.Font.Code
 				box.TextSize = 13
-				box.TextColor3 = X.TextBright
+				box.TextColor3 = X.Purple
 				box.PlaceholderColor3 = X.Muted
 				box.PlaceholderText = tostring(placeholder or "")
 				box.Text = tostring(defaultVal or "")
 				box.ZIndex = 15
 				box.Parent = row
-				corner(box, 3)
-				local bStroke = stroke(box, X.CardBorder, 1, 0)
+				corner(box, 2)
+				local bStroke = stroke(box, X.InnerBorder, 1, 0)
 				addGrad(box, X.CtrlTop, X.CtrlBot)
 
 				local function sizeBox()
@@ -3952,7 +3776,7 @@ local MiorUI = (function()
 						box.AnchorPoint = Vector2.new(1, 0.5)
 						box.Position = UDim2.new(1, 0, 0.5, 0)
 						box.TextXAlignment = Enum.TextXAlignment.Center
-						local w = math.clamp(math.ceil(measureText(box.Text ~= "" and box.Text or box.PlaceholderText, 13, Enum.Font.Code)) + 18, 52, 114)
+						local w = math.clamp(math.ceil(measureText(box.Text ~= "" and box.Text or box.PlaceholderText, 13, Enum.Font.Code)) + 18, 48, 114)
 						box.Size = UDim2.fromOffset(w, 22)
 					else
 						box.AnchorPoint = Vector2.new(0, 0)
@@ -3966,7 +3790,7 @@ local MiorUI = (function()
 
 				box.Focused:Connect(function() bStroke.Color = X.Accent end)
 				box.FocusLost:Connect(function()
-					bStroke.Color = X.CardBorder
+					bStroke.Color = X.InnerBorder
 					sizeBox()
 					if type(fn) == "function" then safeCall("xsx_tb:" .. tostring(text), fn, box.Text) end
 				end)
@@ -3983,7 +3807,7 @@ local MiorUI = (function()
 				}
 			end
 
-			-- Selector / dropdown
+			-- Selector / dropdown matching reference style
 			function tabApi:NewSelector(text, defaultVal, options, cb)
 				local list = if type(options) == "table" and #options > 0 then table.clone(options) else { tostring(defaultVal or "Off") }
 				local cur = tostring(defaultVal or list[1])
@@ -4019,13 +3843,13 @@ local MiorUI = (function()
 				selBtn.BorderSizePixel = 0
 				selBtn.Font = Enum.Font.Code
 				selBtn.TextSize = 13
-				selBtn.TextColor3 = X.TextBright
+				selBtn.TextColor3 = X.Purple
 				selBtn.TextTruncate = Enum.TextTruncate.AtEnd
 				selBtn.Text = cur .. " v"
 				selBtn.ZIndex = 15
 				selBtn.Parent = row
-				corner(selBtn, 3)
-				local sStroke = stroke(selBtn, X.CardBorder, 1, 0)
+				corner(selBtn, 2)
+				local sStroke = stroke(selBtn, X.InnerBorder, 1, 0)
 				local sGrad = addGrad(selBtn, X.CtrlTop, X.CtrlBot)
 
 				local function pick(opt)
@@ -4041,7 +3865,7 @@ local MiorUI = (function()
 				end)
 				selBtn.MouseLeave:Connect(function()
 					sGrad.Color = ColorSequence.new(X.CtrlTop, X.CtrlBot)
-					sStroke.Color = X.CardBorder
+					sStroke.Color = X.InnerBorder
 				end)
 				selBtn.MouseButton1Click:Connect(function()
 					if openDropdown and openDropdown:GetAttribute("_owner") == tostring(selBtn) then
@@ -4059,8 +3883,8 @@ local MiorUI = (function()
 					menu.Size = UDim2.fromOffset(as.X, #list * 22 + 4)
 					menu.ZIndex = 80
 					menu.Parent = rootGui
-					corner(menu, 2)
-					stroke(menu, X.Accent, 1, 0)
+					corner(menu, 1)
+					stroke(menu, X.InnerBorder, 1, 0)
 					local ml = Instance.new("UIListLayout")
 					ml.FillDirection = Enum.FillDirection.Vertical
 					ml.SortOrder = Enum.SortOrder.LayoutOrder
@@ -4082,7 +3906,7 @@ local MiorUI = (function()
 						ob.Size = UDim2.new(1, 0, 0, 20)
 						ob.Font = Enum.Font.Code
 						ob.TextSize = 13
-						ob.TextColor3 = if tostring(opt) == cur then X.AccentLight else X.Text
+						ob.TextColor3 = if tostring(opt) == cur then X.Accent else X.Text
 						ob.Text = tostring(opt)
 						ob.LayoutOrder = i
 						ob.ZIndex = 81
@@ -4104,7 +3928,7 @@ local MiorUI = (function()
 				return sApi
 			end
 
-			-- Slider (bright label + bright value readout + purple gradient rail + glowing handle knob)
+			-- Slider (bright label + purple value readout + clean 7px rail + purple fill)
 			function tabApi:NewSlider(text, suffix, showMax, sep, bounds, cb)
 				local minV = tonumber(bounds and bounds.min) or 0
 				local maxV = tonumber(bounds and bounds.max) or 100
@@ -4113,7 +3937,7 @@ local MiorUI = (function()
 
 				local row = Instance.new("Frame")
 				row.BackgroundTransparency = 1
-				row.Size = UDim2.new(1, 0, 0, 36)
+				row.Size = UDim2.new(1, 0, 0, 34)
 				row.LayoutOrder = nextOrder()
 				row.ZIndex = 14
 				row.Parent = page
@@ -4121,7 +3945,7 @@ local MiorUI = (function()
 				local lbl = Instance.new("TextLabel")
 				lbl.BackgroundTransparency = 1
 				lbl.Position = UDim2.fromOffset(0, 0)
-				lbl.Size = UDim2.new(1, -96, 0, 17)
+				lbl.Size = UDim2.new(1, -92, 0, 17)
 				lbl.Font = Enum.Font.Code
 				lbl.TextSize = 14
 				lbl.TextColor3 = X.Text
@@ -4136,10 +3960,10 @@ local MiorUI = (function()
 				read.BackgroundTransparency = 1
 				read.AnchorPoint = Vector2.new(1, 0)
 				read.Position = UDim2.new(1, 0, 0, 0)
-				read.Size = UDim2.fromOffset(92, 17)
+				read.Size = UDim2.fromOffset(90, 17)
 				read.Font = Enum.Font.Code
 				read.TextSize = 13
-				read.TextColor3 = X.AccentLight
+				read.TextColor3 = X.Purple
 				read.TextXAlignment = Enum.TextXAlignment.Right
 				read.ZIndex = 15
 				read.Parent = row
@@ -4151,29 +3975,17 @@ local MiorUI = (function()
 				rail.Size = UDim2.new(1, 0, 0, 7)
 				rail.ZIndex = 15
 				rail.Parent = row
-				corner(rail, 3)
-				stroke(rail, X.CardBorder, 1, 0)
+				corner(rail, 2)
+				stroke(rail, X.InnerBorder, 1, 0)
 				addGrad(rail, X.CtrlTop, X.CtrlBot)
 
 				local fill = Instance.new("Frame")
-				fill.BackgroundColor3 = Color3.new(1, 1, 1)
+				fill.BackgroundColor3 = X.AccentFill
 				fill.BorderSizePixel = 0
 				fill.Size = UDim2.fromScale((val - minV) / math.max(1, maxV - minV), 1)
 				fill.ZIndex = 16
 				fill.Parent = rail
-				corner(fill, 3)
-				addGrad(fill, X.AccentDeep, X.AccentLight, 0)
-
-				local knob = Instance.new("Frame")
-				knob.AnchorPoint = Vector2.new(0.5, 0.5)
-				knob.Position = UDim2.fromScale((val - minV) / math.max(1, maxV - minV), 0.5)
-				knob.Size = UDim2.fromOffset(11, 11)
-				knob.BackgroundColor3 = X.TextBright
-				knob.BorderSizePixel = 0
-				knob.ZIndex = 17
-				knob.Parent = rail
-				corner(knob, 6)
-				stroke(knob, X.Accent, 1.5, 0)
+				corner(fill, 2)
 
 				local hit = Instance.new("TextButton")
 				hit.Active = true
@@ -4181,14 +3993,12 @@ local MiorUI = (function()
 				hit.BackgroundTransparency = 1
 				hit.Text = ""
 				hit.Position = UDim2.fromOffset(0, 15)
-				hit.Size = UDim2.new(1, 0, 0, 20)
-				hit.ZIndex = 18
+				hit.Size = UDim2.new(1, 0, 0, 19)
+				hit.ZIndex = 17
 				hit.Parent = row
 
 				local function paint()
-					local frac = (val - minV) / math.max(1, maxV - minV)
-					fill.Size = UDim2.fromScale(frac, 1)
-					knob.Position = UDim2.fromScale(frac, 0.5)
+					fill.Size = UDim2.fromScale((val - minV) / math.max(1, maxV - minV), 1)
 					local suf = tostring(suffix or "")
 					if showMax then
 						read.Text = tostring(val) .. tostring(sep or "/") .. tostring(maxV) .. suf
@@ -4250,14 +4060,14 @@ local MiorUI = (function()
 		return winApi
 	end
 
-	-- Boot Obsidian Black & Purple window and notifications
+	-- Boot exact LTK/xsx v2 window with purple top accent + purple title text
 	library.rank = "developer"
 	local execName = "Lynx"
 	if type(identifyexecutor) == "function" then
 		local okEx, exName = pcall(identifyexecutor)
 		if okEx and exName and tostring(exName) ~= "" then execName = tostring(exName) end
 	end
-	library.title = '<font color="#f5f3ff">Sensational:</font> <font color="#c084fc">Hub</font> <font color="#7b5cb0">|</font> <font color="#4af2a1">v2.1.0</font> <font color="#7b5cb0">|</font> <font color="#e2dbff">' .. escRich(execName) .. '</font>'
+	library.title = '<font color="#eaeaf0">Sensational:</font> <font color="#c084fc">Hub</font> <font color="#a855f7">|</font> <font color="#34f08c">v2.1.0</font> <font color="#a855f7">|</font> <font color="#d8b4fe">' .. escRich(execName) .. '</font>'
 	local Notif = library:InitNotifications()
 	local Init = library:Init()
 	Init:UpdateKeybind(Enum.KeyCode.RightControl)
@@ -4426,7 +4236,7 @@ local MiorUI = (function()
 
 			function sec:InfoCard(initialText, mono)
 				local curText = tostring(initialText or "")
-				local raw = xTab:NewLabel(fmtRich(curText, PAL.Text), "left", true)
+				local raw = xTab:NewLabel(fmtRich(curText, PAL.Text), "left")
 				return {
 					Set = function(_, text, col)
 						local nextText = tostring(text or "")
@@ -4439,7 +4249,7 @@ local MiorUI = (function()
 
 			function sec:Badge(label, initialText, col)
 				local curText = tostring(initialText or "")
-				local raw = xTab:NewLabel(fmtBadge(label, curText, col), "left", true)
+				local raw = xTab:NewLabel(fmtBadge(label, curText, col), "left")
 				return {
 					Set = function(_, text, newCol)
 						local nextText = tostring(text or "")
@@ -4479,30 +4289,10 @@ local MiorUI = (function()
 			headerHooks.onStop = onStop
 			headerHooks.onClose = onClose
 		end,
-		SetFooterSprint = function(sprintTxt)
-			if footerLeftLbl and footerLeftLbl.Parent then
-				local short = string.gsub(tostring(sprintTxt or "Auto"), "^Sprint: ", "")
-				footerLeftLbl.Text = '<font color="#d8b4fe">' .. escRich(library:GetUsername()) .. '</font> <font color="#7b5cb0">|</font> <font color="#c8bdf2">Sprint: ' .. escRich(short) .. '</font>'
-			end
-		end,
-		SetHeaderStatus = function(armed, stateText, isPaused)
+		SetHeaderStatus = function(_, _state, isPaused)
 			local pTxt = if isPaused then "Resume" else "Pause"
 			for _, b in ipairs(pauseLabels) do
 				pcall(function() b:SetText(pTxt) end)
-			end
-			if headerPillLbl and headerPillLbl.Parent then
-				local lHex = if armed == nil then "#ffcc5c" elseif armed then "#4af2a1" else "#ff6682"
-				local lWord = if armed == nil then "INIT" elseif armed then "READY" else "WAIT"
-				local sWord = string.upper(if isPaused then "PAUSED" else tostring(stateText or "IDLE"))
-				local sHex = if tostring(stateText) == "error" then "#ff6682"
-					elseif isPaused then "#ffcc5c"
-					elseif stateText == "idle" or stateText == "ready" then "#d2cce8"
-					else "#c084fc"
-				local txt = '<font color="' .. lHex .. '">' .. lWord .. '</font> <font color="#7b5cb0">|</font> <font color="' .. sHex .. '">' .. escRich(sWord) .. '</font>'
-				if txt ~= lastHeaderStatus then
-					lastHeaderStatus = txt
-					headerPillLbl.Text = txt
-				end
 			end
 		end,
 		Widgets = widgetStore,
@@ -4629,28 +4419,28 @@ local function refreshStatsOverlay()
 		local frame = Instance.new("Frame")
 		frame.Name = "Hud"
 		frame.Active = true
-		frame.BackgroundColor3 = Color3.fromRGB(13, 10, 20)
-		frame.BackgroundTransparency = 0.04
+		frame.BackgroundColor3 = Color3.fromRGB(30, 30, 30)
+		frame.BackgroundTransparency = 0
 		frame.BorderSizePixel = 0
 		frame.Position = UDim2.fromOffset(14, 14)
-		frame.Size = UDim2.fromOffset(316, 178)
+		frame.Size = UDim2.fromOffset(312, 176)
 		frame.ZIndex = 50
 		frame.Parent = CoreGuiRoot
 
 		local corner = Instance.new("UICorner")
-		corner.CornerRadius = UDim.new(0, 3)
+		corner.CornerRadius = UDim.new(0, 1)
 		corner.Parent = frame
 
 		local stroke = Instance.new("UIStroke")
-		stroke.Color = Color3.fromRGB(64, 42, 104)
+		stroke.Color = Color3.fromRGB(60, 60, 60)
 		stroke.Thickness = 1
 		stroke.Transparency = 0
 		stroke.Parent = frame
 
 		local bar = Instance.new("Frame")
-		bar.BackgroundColor3 = Color3.fromRGB(178, 92, 255)
+		bar.BackgroundColor3 = Color3.fromRGB(168, 85, 247)
 		bar.BorderSizePixel = 0
-		bar.Size = UDim2.new(1, 0, 0, 2)
+		bar.Size = UDim2.new(1, 0, 0, 1)
 		bar.ZIndex = 51
 		bar.Parent = frame
 
@@ -8330,11 +8120,13 @@ local function followPath(path, runId, label)
 			end
 			if not unstuckTried and now - lastProgress >= 1.35 then
 				unstuckTried = true
+				-- Fence/wall: jump and sidestep instead of spinning against it.
+				humanoid.Jump = true
 				local delta = Vector3.new(waypoint.Position.X - position.X, 0, waypoint.Position.Z - position.Z)
 				local side = if delta.Magnitude > 0.1 then Vector3.new(-delta.Z, 0, delta.X).Unit * nudgeSign else Vector3.new(nudgeSign, 0, 0)
 				nudgeSign = -nudgeSign
-				if type(steer) == "table" then steer.target = position + side * 2.2 end
-				local nudgeUntil = os.clock() + 0.24
+				if type(steer) == "table" then steer.target = position + side * 2.8 end
+				local nudgeUntil = os.clock() + 0.48
 				while os.clock() < nudgeUntil and runId == activeRun and uiStillValid() and not paused and not blockedAt do
 					task.wait(0.06)
 				end
@@ -9479,6 +9271,219 @@ local function ensurePotFilled(runId, rec, owned)
 		return false, "UNKNOWN_POT_TYPE — cannot determine potato target for " .. rec.label
 	end
 
+	local OIL_NAMES = { "Cooking Oil", "CookingOil", "Oil" }
+	local POTATO_NAMES = { "Potato", "Potatoes" }
+
+	local function nameMatches(actual, candidates)
+		local low = string.lower(tostring(actual or ""))
+		for _, want in ipairs(candidates) do
+			if low == string.lower(want) then return true end
+		end
+		return false
+	end
+
+	local function findToolInContainers(candidates)
+		local _, _, ch = getCharacterParts()
+		local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+		for _, cont in ipairs({ ch, bp }) do
+			if cont then
+				for _, it in ipairs(cont:GetChildren()) do
+					if it:IsA("Tool") and nameMatches(it.Name, candidates) then
+						return it
+					end
+				end
+			end
+		end
+		return nil
+	end
+
+	local function findMainSlotAny(candidates)
+		if not (goldenApi and goldenApi.readMain) then return nil end
+		local main = goldenApi.readMain()
+		if type(main) ~= "table" then return nil end
+		local maxSlots = if goldenApi.maxMainSlots then goldenApi.maxMainSlots() else 30
+		for i = 1, maxSlots do
+			local item = main["M" .. i]
+			if type(item) == "table" and nameMatches(item.Name, candidates) and (tonumber(item.Count) or 1) > 0 then
+				return "M" .. i
+			end
+		end
+		return nil
+	end
+
+	local function countItemTotal(candidates)
+		local total = 0
+		if goldenApi and goldenApi.readMain then
+			local main = goldenApi.readMain()
+			if type(main) == "table" then
+				for slot, item in pairs(main) do
+					if type(slot) == "string" and string.sub(slot, 1, 1) == "M" and type(item) == "table" and nameMatches(item.Name, candidates) then
+						total += tonumber(item.Count) or 0
+					end
+				end
+			end
+		end
+		local _, _, ch = getCharacterParts()
+		local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
+		for _, cont in ipairs({ ch, bp }) do
+			if cont then
+				for _, it in ipairs(cont:GetChildren()) do
+					if it:IsA("Tool") and nameMatches(it.Name, candidates) then
+						total += 1
+					end
+				end
+			end
+		end
+		return total
+	end
+
+	local function potHasOil(p)
+		if visiblePotatoData(p) > 0 then return true end
+		for _, attr in ipairs({ "HasOil", "OilAdded", "Oil" }) do
+			local v = p:GetAttribute(attr)
+			if v == true or (type(v) == "number" and v > 0) then return true end
+		end
+		for _, d in ipairs(p:GetDescendants()) do
+			if d:IsA("BasePart") and string.find(string.lower(d.Name), "oil", 1, true) and d.Transparency < 0.5 then
+				return true
+			end
+		end
+		return false
+	end
+
+	local function equipCookTool(candidates, label)
+		local hum, _, ch = getCharacterParts()
+		if not (hum and ch) then return nil, "CHARACTER_LOST" end
+		local tool = findToolInContainers(candidates)
+		if not tool and goldenApi and goldenApi.callInventory then
+			local slot = findMainSlotAny(candidates)
+			if not slot and goldenApi.refreshInventory then
+				pcall(goldenApi.refreshInventory)
+				slot = findMainSlotAny(candidates)
+			end
+			if slot then
+				local okUse, errUse = goldenApi.callInventory("UseItem", { Slot = slot })
+				mlog("COOK_USEITEM " .. tostring(label) .. " slot=" .. tostring(slot) .. " ok=" .. tostring(okUse) .. " err=" .. tostring(errUse))
+				local pullUntil = os.clock() + 2.0
+				while os.clock() < pullUntil and runId == activeRun and uiStillValid() do
+					tool = findToolInContainers(candidates)
+					if tool then break end
+					task.wait(0.06)
+				end
+			end
+		end
+		if not tool then
+			return nil, "MISSING_" .. string.upper(string.gsub(tostring(label), "%s+", "_"))
+		end
+		if tool.Parent ~= ch then
+			pcall(function() hum:EquipTool(tool) end)
+			local eqUntil = os.clock() + 1.5
+			while tool.Parent ~= ch and os.clock() < eqUntil and runId == activeRun and uiStillValid() do
+				task.wait(0.05)
+			end
+		end
+		if tool.Parent ~= ch then
+			return nil, "EQUIP_FAILED — " .. tostring(tool.Name)
+		end
+		-- Let equip replicate to the server before triggering the stove prompt
+		task.wait(0.18)
+		return tool, nil
+	end
+
+	local function tryAddOilNow(reasonTag)
+		for oilTry = 1, 3 do
+			if not ensureActive(runId) then return false, "cancelled" end
+			if not pot:IsDescendantOf(Workspace) then return false, "POT_LOST — " .. rec.label end
+			local p0 = directPrompt(pot)
+			if not p0 then return false, "NO_POT_PROMPT — " .. rec.label end
+			if not p0.Enabled then
+				local becameOn = waitFor(runId, 2.0, function()
+					local lp = directPrompt(pot)
+					return lp ~= nil and lp.Enabled
+				end)
+				p0 = directPrompt(pot)
+				if not becameOn or not p0 or not p0.Enabled then
+					return false, "OIL_PROMPT_DISABLED — " .. rec.label
+				end
+			end
+			-- Equip Cooking Oil BEFORE walking/triggering so the server always sees Oil in hand
+			local oilTool, oilErr = equipCookTool(OIL_NAMES, "Cooking Oil")
+			if not oilTool then
+				if reasonTag == "precheck" then
+					return false, "no_oil_for_precheck"
+				end
+				return false, tostring(oilErr) .. " — need 1 Cooking Oil for " .. rec.label
+			end
+			local curAction = tostring(p0.ActionText)
+			runDetail = string.format("Adding Cooking Oil to %s (%d/3).", rec.label, oilTry)
+			updateUi()
+			local moved, moveError = moveToPrompt(p0, owned, rec.label .. " oil", "", runId)
+			if not moved then
+				if moveError == "cancelled" then return false, "cancelled" end
+				return false, "NAVIGATION_FAILED — " .. tostring(moveError)
+			end
+			if not ensureActive(runId) then return false, "cancelled" end
+			-- Re-verify tool is still held and re-read LIVE prompt text after equipping/walking
+			local humNow, _, chNow = getCharacterParts()
+			if not (humNow and chNow) then return false, "CHARACTER_LOST" end
+			if oilTool.Parent ~= chNow then
+				oilTool, oilErr = equipCookTool(OIL_NAMES, "Cooking Oil")
+				if not oilTool then return false, tostring(oilErr) end
+			end
+			local livePrompt = directPrompt(pot)
+			if not livePrompt or not livePrompt.Enabled then
+				task.wait(0.25)
+				continue
+			end
+			local liveAction = tostring(livePrompt.ActionText)
+			if reasonTag == "explicit" and not isOilAction(liveAction) then
+				-- Prompt already moved past oil stage
+				rec.oilAdded = true
+				return true, "already_oiled"
+			end
+			local oilBefore = countItemTotal(OIL_NAMES)
+			state = "interacting"
+			runDetail = "Pouring 1 Cooking Oil into " .. rec.label .. "."
+			updateUi()
+			-- Pass "" for expectedAction so a live label switch ("Add Oil First" -> "Add Cooking Oil")
+			-- right after equipping Cooking Oil never causes activatePrompt to reject it.
+			local triggered, triggerError = activatePrompt(livePrompt, "", runId)
+			if not triggered then
+				mlog("OIL_TRIGGER_RETRY " .. rec.label .. " try=" .. oilTry .. " err=" .. tostring(triggerError))
+				task.wait(0.3)
+				continue
+			end
+			local timeout = if reasonTag == "precheck" then 2.2 else CONFIG.OilConfirmTimeout
+			local confirmed = waitFor(runId, timeout, function()
+				local lp = directPrompt(pot)
+				local at = lp and tostring(lp.ActionText) or ""
+				if potHasOil(pot) then return true end
+				if countItemTotal(OIL_NAMES) < oilBefore then return true end
+				if reasonTag == "explicit" then
+					return (not lp) or (not lp.Enabled) or (not isOilAction(at))
+				end
+				return at ~= liveAction
+			end)
+			if confirmed then
+				rec.oilAdded = true
+				mlog(string.format("OIL_ADDED_OK %s mode=%s try=%d", rec.label, tostring(reasonTag), oilTry))
+				pcall(function() humNow:UnequipTools() end)
+				task.wait(0.15)
+				return true, "oil_added"
+			end
+			if reasonTag == "precheck" then
+				-- Prompt stayed on "Add Ingredients" and oil wasn't consumed: pot already has oil.
+				rec.oilAdded = true
+				pcall(function() humNow:UnequipTools() end)
+				task.wait(0.12)
+				return true, "already_oiled_precheck"
+			end
+			mlog(string.format("OIL_CONFIRM_RETRY %s try=%d/3 action=%s", rec.label, oilTry, tostring(liveAction)))
+			task.wait(0.35)
+		end
+		return false, "OIL_NOT_CONFIRMED — prompt stayed on an oil action for " .. rec.label
+	end
+
 	while runId == activeRun and uiStillValid() do
 		if not ensureActive(runId) then
 			return false, "cancelled"
@@ -9492,71 +9497,44 @@ local function ensurePotFilled(runId, rec, owned)
 		end
 		local action = tostring(prompt.ActionText)
 
-		-- Live labels observed across snapshots: "Add Oil First", "Add Cooking Oil",
-		-- and potentially plain "Add Oil". Match any action that mentions oil.
+		-- Stage 1: Explicit Oil stage ("Add Oil First", "Add Cooking Oil", "Add Oil")
 		if isOilAction(action) then
-			if not prompt.Enabled then
-				return false, "OIL_PROMPT_DISABLED — " .. rec.label
+			rec.oilAdded = false
+			local okOil, oilRes = tryAddOilNow("explicit")
+			if not okOil then
+				return false, oilRes
 			end
-			runDetail = "Walking to " .. rec.label .. " to add oil."
-			updateUi()
-			local moved, moveError = moveToPrompt(prompt, owned, rec.label .. " oil", action, runId)
-			if not moved then
-				if moveError == "cancelled" then
-					return false, "cancelled"
-				end
-				return false, "NAVIGATION_FAILED — " .. tostring(moveError)
-			end
-			if not ensureActive(runId) then
-				return false, "cancelled"
-			end
-			local livePrompt = directPrompt(pot)
-			if livePrompt ~= prompt or not livePrompt.Enabled or tostring(livePrompt.ActionText) ~= action then
-				continue
-			end
-			-- Best-effort equip Cooking Oil (Character / Backpack / M inventory) before adding oil
-			pcall(function()
-				local hum, _, ch = getCharacterParts()
-				if not (hum and ch) then return end
-				local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-				local tool = ch:FindFirstChild("Cooking Oil") or (bp and bp:FindFirstChild("Cooking Oil"))
-				if not tool and goldenApi and goldenApi.findMainSlot then
-					local slot = goldenApi.findMainSlot("Cooking Oil")
-					if slot then
-						goldenApi.callInventory("UseItem", { Slot = slot })
-						local untilT = os.clock() + 1.0
-						while os.clock() < untilT do
-							tool = ch:FindFirstChild("Cooking Oil") or (bp and bp:FindFirstChild("Cooking Oil"))
-							if tool then break end
-							task.wait(0.06)
-						end
-					end
-				end
-				if tool and tool:IsA("Tool") and tool.Parent ~= ch then
-					pcall(function() hum:EquipTool(tool) end)
-					task.wait(0.1)
-				end
+			-- Wait briefly for the prompt to transition to Add Ingredients before looping
+			waitFor(runId, 2.0, function()
+				local lp = directPrompt(pot)
+				return lp ~= nil and lp.Enabled and not isOilAction(tostring(lp.ActionText))
 			end)
-			state = "interacting"
-			runDetail = "Adding 1 Cooking Oil to " .. rec.label .. "."
-			updateUi()
-			local triggered, triggerError = activatePrompt(prompt, action, runId)
-			if not triggered then
-				return false, "PROMPT_NOT_TRIGGERED — " .. tostring(triggerError)
-			end
-			local changed = waitFor(runId, CONFIG.OilConfirmTimeout, function()
-				local live = directPrompt(pot)
-				local at = live and tostring(live.ActionText) or ""
-				return not live or not live.Enabled or not isOilAction(at)
-			end)
-			if not changed then
-				return false, "OIL_NOT_CONFIRMED — prompt stayed on an oil action for " .. rec.label
-			end
 
+		-- Stage 2: Ingredients stage (add 1 Cooking Oil first if dry, then 4 potatoes for Large / 2 for Regular)
 		elseif isIngredientAction(action) then
 			if not prompt.Enabled then
 				return false, "INGREDIENTS_PROMPT_DISABLED — " .. rec.label
 			end
+			-- Guard against pots whose prompt reads "Add Ingredients" even before oil is poured:
+			-- always attempt 1 Cooking Oil first when 0 potatoes are visible and oil isn't confirmed yet.
+			if not rec.oilAdded and visiblePotatoData(pot) == 0 and not potHasOil(pot) then
+				if goldenApi and goldenApi.readMain and goldenApi.readMain() == nil and goldenApi.refreshInventory then
+					pcall(goldenApi.refreshInventory)
+				end
+				if countItemTotal(OIL_NAMES) > 0 then
+					local okPre, preRes = tryAddOilNow("precheck")
+					if preRes == "cancelled" then return false, "cancelled" end
+					-- Re-read prompt in case oil precheck changed stage
+					local postP = directPrompt(pot)
+					if postP and isOilAction(tostring(postP.ActionText)) then
+						rec.oilAdded = false
+						continue
+					end
+				else
+					rec.oilAdded = true
+				end
+			end
+
 			local presses = 0
 			local restage = false
 			while presses < target and runId == activeRun and uiStillValid() do
@@ -9571,8 +9549,9 @@ local function ensurePotFilled(runId, rec, owned)
 					return false, "POT_PROMPT_LOST — " .. rec.label
 				end
 				if not isIngredientAction(tostring(prompt.ActionText)) then
-					-- Prompt flipped to the next stage (Cook / Take / oil): re-dispatch from
-					-- the outer loop instead of failing on a stale stage label.
+					if isOilAction(tostring(prompt.ActionText)) then
+						rec.oilAdded = false
+					end
 					restage = true
 					break
 				end
@@ -9583,10 +9562,14 @@ local function ensurePotFilled(runId, rec, owned)
 				if beforeVisible >= target then
 					break
 				end
+				-- Equip Potato BEFORE moving/triggering so the server always sees Potato in hand
+				local potTool, potErr = equipCookTool(POTATO_NAMES, "Potato")
+				if not potTool then
+					return false, tostring(potErr) .. " — need potatoes for " .. rec.label
+				end
 				runDetail = string.format("Adding potato %d/%d to %s.", presses + 1, target, rec.label)
 				updateUi()
-				local ingredientAction = tostring(prompt.ActionText)
-				local moved, moveError = moveToPrompt(prompt, owned, rec.label .. " ingredients", ingredientAction, runId)
+				local moved, moveError = moveToPrompt(prompt, owned, rec.label .. " ingredients", "", runId)
 				if not moved then
 					if moveError == "cancelled" then
 						return false, "cancelled"
@@ -9600,38 +9583,21 @@ local function ensurePotFilled(runId, rec, owned)
 				if not prompt then
 					return false, "POT_PROMPT_LOST — " .. rec.label
 				end
-				if not isIngredientAction(tostring(prompt.ActionText)) then
+				local liveActBefore = tostring(prompt.ActionText)
+				if not isIngredientAction(liveActBefore) then
+					if isOilAction(liveActBefore) then rec.oilAdded = false end
 					restage = true
 					break
 				end
 				if not prompt.Enabled then
 					return false, "INGREDIENTS_PROMPT_DISABLED — " .. rec.label
 				end
-				-- Best-effort equip Potato (4 for large pot, 2 for regular pot)
-				pcall(function()
-					local hum, _, ch = getCharacterParts()
-					if not (hum and ch) then return end
-					local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-					local tool = ch:FindFirstChild("Potato") or (bp and bp:FindFirstChild("Potato"))
-					if not tool and goldenApi and goldenApi.findMainSlot then
-						local slot = goldenApi.findMainSlot("Potato")
-						if slot then
-							goldenApi.callInventory("UseItem", { Slot = slot })
-							local untilT = os.clock() + 1.0
-							while os.clock() < untilT do
-								tool = ch:FindFirstChild("Potato") or (bp and bp:FindFirstChild("Potato"))
-								if tool then break end
-								task.wait(0.06)
-							end
-						end
-					end
-					if tool and tool:IsA("Tool") and tool.Parent ~= ch then
-						pcall(function() hum:EquipTool(tool) end)
-						task.wait(0.08)
-					end
-				end)
+				local humP, _, chP = getCharacterParts()
+				if humP and chP and potTool.Parent ~= chP then
+					potTool = equipCookTool(POTATO_NAMES, "Potato")
+				end
 				state = "interacting"
-				local triggered, triggerError = activatePrompt(prompt, tostring(prompt.ActionText), runId)
+				local triggered, triggerError = activatePrompt(prompt, "", runId)
 				if not triggered then
 					return false, "PROMPT_NOT_TRIGGERED — " .. tostring(triggerError)
 				end
@@ -9646,9 +9612,6 @@ local function ensurePotFilled(runId, rec, owned)
 				local liveAction = if livePrompt then tostring(livePrompt.ActionText) else ""
 
 				if afterVisible <= beforeVisible then
-					-- The prompt can flip to the next stage a beat before the new
-					-- PotatoInPot mesh replicates (visible count lags). Give the count a
-					-- short settle window instead of failing the pot outright.
 					waitFor(runId, 1.2, function()
 						return visiblePotatoData(pot) > beforeVisible
 					end)
@@ -9662,8 +9625,7 @@ local function ensurePotFilled(runId, rec, owned)
 						return true, "cooking"
 					end
 					if not isIngredientAction(liveAction) then
-						-- No visible increment and the stage moved on: re-read state at the
-						-- top of the outer loop (transient flip / oil needed again).
+						if isOilAction(liveAction) then rec.oilAdded = false end
 						restage = true
 						break
 					end
@@ -9677,7 +9639,7 @@ local function ensurePotFilled(runId, rec, owned)
 					return true, "cooking"
 				end
 				if not isIngredientAction(liveAction) then
-					-- Count grew but the pot already moved to the next stage.
+					if isOilAction(liveAction) then rec.oilAdded = false end
 					restage = true
 					break
 				end
@@ -9694,17 +9656,11 @@ local function ensurePotFilled(runId, rec, owned)
 			return false, string.format("INGREDIENT_STAGE_INCOMPLETE — %d presses, visible=%d/%d on %s", presses, visible, target, rec.label)
 
 		elseif isTakeoutAction(action) then
-			-- Already at the takeout stage when first seen (leftover from an earlier
-			-- run): the prompt is the authoritative ready signal. Mark it so
-			-- waitForGoldenAndTake does not wait out a fresh golden window on colour.
 			rec.cookStartedAt = os.clock()
 			rec.alreadyReady = true
 			return true, "already_ready"
 
 		elseif string.find(string.lower(action), "cook", 1, true) ~= nil then
-			-- Some builds briefly show a placeholder "Cook" prompt. If the
-			-- potatoes are already visible, start the timer from now; otherwise
-			-- wait briefly for the real Add/Take action to replicate.
 			local visible = visiblePotatoData(pot)
 			if visible >= target then
 				rec.cookStartedAt = os.clock()
@@ -9849,9 +9805,11 @@ local function waitForGoldenAndTake(runId, records, owned, opts)
 				mlog("GOLDEN_POT_FAILED " .. lastError)
 				continue
 			end
-			local colorAndTime = goldenColor and elapsed >= (rec.profile.goldenStart - 5)
-			local fullTimerDone = elapsed >= (rec.profile.goldenStart + 4)
-			if promptReady and (colorAndTime or fullTimerDone or overBurn or rec.alreadyReady) then
+			-- Large Cooking Pot: wait 3m10s (190s). Regular: 2m10s (130s).
+			-- Never pull early on color alone (this caused raw/undercooked fries).
+			local minTake = if rec.kind == "large" then 190 else 130
+			local fullTimerDone = elapsed >= minTake
+			if promptReady and (fullTimerDone or overBurn or rec.alreadyReady) then
 				-- Take the most urgent ready pot first (closest to burning).
 				local urgency = rec.profile.burnAt - elapsed
 				if urgency < readyUrgency then
@@ -11602,7 +11560,9 @@ local function followDeliveryPath(path, runId, label, finalReachedRadius)
 			end
 			if not unstuckTried and now - lastProgress >= 1.5 then
 				unstuckTried = true
-				mlog("waypoint " .. tostring(index))
+				-- Fence/wall: hop and sidestep rather than grinding/spinning.
+				humanoid.Jump = true
+				mlog("FENCE_JUMP waypoint=" .. tostring(index))
 				local pos = root.Position
 				local delta = Vector3.new(waypoint.Position.X - pos.X, 0, waypoint.Position.Z - pos.Z)
 				local baseSide = if delta.Magnitude > 0.1 then Vector3.new(-delta.Z, 0, delta.X).Unit else Vector3.new(1, 0, 0)
@@ -11617,8 +11577,8 @@ local function followDeliveryPath(path, runId, label, finalReachedRadius)
 					elseif (not hitL or not hitL.Instance.CanCollide) then -baseSide
 					else baseSide * nudgeSign
 				nudgeSign = -nudgeSign
-				if type(steer) == "table" then steer.target = pos + side * 2.8 end
-				local nudgeUntil = os.clock() + 0.32
+				if type(steer) == "table" then steer.target = pos + side * 3.0 end
+				local nudgeUntil = os.clock() + 0.5
 				while os.clock() < nudgeUntil and runId == activeRun and uiStillValid() and not paused and not blockedAt do
 					sprintApi.update()
 					task.wait(0.06)
