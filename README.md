@@ -5,17 +5,16 @@ Roblox UI/automation hub — desktop + mobile (Lynx / Delta).
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=881501A0"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=77ABC924"))()
 ```
 
-## Latest build — 881501A0
+## Latest build — 77ABC924
 
-- Tab-out sprint: automatic held Shift -> game remote handoff, continuous remote pulses
-- Garage pathfinding: all unclaimed garages tried; jump/fence-fallback paths; anti-spin nudges
-- Food: auto-eat at Hunger/Water <30 (also while navigating); auto-buy donuts 3/6/9/10 by cash tier
-- ESP rebuilt: UniversalSkeleton player skeletons, gun-inventory ESP, robbery target ESP, blue neon auto-run outline
-- Golden Fries: Sell Golden Fries (Restock) button with no-fries UI notification; budget max calculator + Max buttons
-- Crypto tab restored: Rug Bot (newest coins rank #1, 18% TP / 12% SL, trail, 3 min hold, auto withdraw)
-- Combat: Head tracking toggle (aim Head), Auto Fire remains opt-in
-- Mobile compact tabs + X close + FAB
-- SHA-256: 881501A02EC54F4EC2915BEC4061592CE05310750C29466B454A0A03CB55A07D · Size: 659171
+- New ESP: UniversalSkeleton player skeletons, gun-inventory ESP, robbery ESP, blue neon auto outline
+- Crypto tab restored with Rug Bot (newest coins)
+- Golden Fries: Sell/Restock button + notifications, cash max-fries calculator buttons
+- Auto-eat <30, food tiers 3/6/9/10, Food Mart arrival fallback
+- Tab-out sprint handoff, anti-spin fence movement, all-garage pathfinding fallbacks
+- Head tracking aimbot toggle
+- Fixed calculator/sell notifications (MiorUI.Notify) and skeleton cleanup
+- SHA-256: 77ABC924BBA3BE11871B59DF0EE6CF1CFABFE8E7246985FB032888F93DC681F7

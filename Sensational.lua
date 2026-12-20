@@ -16986,7 +16986,7 @@ local function buildUiWiring()
 				end
 			elseif next(st.skels) ~= nil then
 				for pl, sk in pairs(st.skels) do
-					pcall(function() sk:SetVisible(false); sk:Remove() end)
+					pcall(function() sk.Visible = false; sk:SetVisible(false); sk:Remove() end)
 					st.skels[pl] = nil
 				end
 			end
@@ -17139,7 +17139,7 @@ local function buildUiWiring()
 				end)
 				task.wait(0.12)
 			end
-			for _, sk in pairs(st.skels) do pcall(function() sk:SetVisible(false); sk:Remove() end) end
+			for _, sk in pairs(st.skels) do pcall(function() sk.Visible = false; sk:SetVisible(false); sk:Remove() end) end
 			for _, t in pairs(st.gunTexts) do pcall(function() t:Remove() end) end
 			for _, t in pairs(st.robTexts) do pcall(function() t:Remove() end) end
 			if st.hl then pcall(function() st.hl:Destroy() end) end
@@ -17147,7 +17147,7 @@ local function buildUiWiring()
 		return {
 			config = cfg,
 			clearAll = function()
-				for _, sk in pairs(st.skels) do pcall(function() sk:SetVisible(false); sk:Remove() end) end
+				for _, sk in pairs(st.skels) do pcall(function() sk.Visible = false; sk:SetVisible(false); sk:Remove() end) end
 				st.skels = {}
 				for k, t in pairs(st.gunTexts) do pcall(function() t:Remove() end) end
 				for k, t in pairs(st.robTexts) do pcall(function() t:Remove() end) end
@@ -17169,30 +17169,30 @@ local function buildUiWiring()
 
 	local function goldenSellNow()
 		if paused or state == "navigating" or state == "interacting" or state == "waiting" or state == "paused" then
-			notify("Stop the current task first.", 3.5, "warning")
+			MiorUI.Notify("Stop the current task first.", 3.5, "warning")
 			return
 		end
 		local counts = goldenApi.readCounts() or {}
 		local have = tonumber(counts["Golden Fries"]) or 0
 		if have <= 0 then
 			runDetail = "No Golden Fries in inventory — not walking to restock."
-			notify("No Golden Fries in inventory — stay here.", 5, "warning")
+			MiorUI.Notify("No Golden Fries in inventory — stay here.", 5, "warning")
 			updateUi()
 			return
 		end
 		local prompt = neoFindFriesRestockPrompt()
 		if not prompt then
-			notify("Restock prompt not found in the back.", 4, "warning")
+			MiorUI.Notify("Restock prompt not found in the back.", 4, "warning")
 			return
 		end
 		local owned = select(1, refreshStationReport())
-		if not owned then notify("Claim a garage first.", 4, "warning"); return end
+		if not owned then MiorUI.Notify("Claim a garage first.", 4, "warning"); return end
 		paused = false
 		activeRun += 1
 		local runId = activeRun
 		state = "navigating"
 		runDetail = string.format("Walking to the restock area to sell %d Golden Fries.", have)
-		notify("Walking to the back restock area...", 4, "info")
+		MiorUI.Notify("Walking to the back restock area...", 4, "info")
 		updateUi()
 		task.spawn(function()
 			local moved, moveErr = moveToPrompt(prompt, owned, "Golden Fries restock", tostring(prompt.ActionText), runId)
@@ -17200,7 +17200,7 @@ local function buildUiWiring()
 				state = "error"
 				lastError = "SELL_ROUTE_FAILED — " .. tostring(moveErr)
 				runDetail = lastError
-				notify("Could not reach restock area.", 4, "warning")
+				MiorUI.Notify("Could not reach restock area.", 4, "warning")
 				updateUi()
 				return
 			end
@@ -17220,7 +17220,7 @@ local function buildUiWiring()
 			local left = tonumber(after["Golden Fries"]) or 0
 			state = "idle"
 			runDetail = string.format("Restock done: sold %d Golden Fries, %d left.", sold, left)
-			notify(string.format("Sold %d Golden Fries — %d left.", sold, left), 5, "success")
+			MiorUI.Notify(string.format("Sold %d Golden Fries — %d left.", sold, left), 5, "success")
 			updateUi()
 		end)
 	end
@@ -17271,7 +17271,7 @@ local function buildUiWiring()
 			local m = math.max(1, goldenMaxFriesForCash(if cOk then cash else 0) + (delta or 0))
 			if W.goldenTarget then W.goldenTarget:Set(m) end
 			goldenApi.cfg.desired = m
-			notify(string.format("Target set to %d Golden Fries.", m), 3, "success")
+			MiorUI.Notify(string.format("Target set to %d Golden Fries.", m), 3, "success")
 			updateUi()
 		end
 		calcSec:ButtonRow({
