@@ -17225,6 +17225,83 @@ local function buildUiWiring()
 		end)
 	end
 
+	local function rugFindAtmPrompt()
+		local atms = workspace:FindFirstChild("Atms")
+		if atms then
+			for _, it in ipairs(atms:GetChildren()) do
+				for _, d in ipairs(it:GetDescendants()) do
+					if d:IsA("ProximityPrompt") and d.Enabled then return d end
+				end
+			end
+		end
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if d:IsA("ProximityPrompt") and string.lower(tostring(d.ObjectText or "")) == "atm" then return d end
+		end
+		return nil
+	end
+
+	-- One-click fund: walk to the ATM, deposit on-hand cash into the bank, then
+	-- move that amount into the Phone Memecoins wallet so Rug Bot can start.
+	local function rugFundFromCash(maxAmount)
+		if paused or state == "navigating" or state == "interacting" or state == "waiting" or state == "paused" then
+			return false, "busy"
+		end
+		local atmPrompt = rugFindAtmPrompt()
+		if not atmPrompt then return false, "no ATM found" end
+		local cOk, cash = pcall(goldenApi.readCash)
+		cash = tonumber(cash) or 0
+		if cash < 10 then return false, "no cash on hand" end
+		local dep = math.floor(math.min(tonumber(maxAmount) or cash, cash))
+		if dep < 10 then return false, "amount too small" end
+		local owned = select(1, refreshStationReport())
+		if not owned then owned = getOwnedGarage(select(2, getCharacterParts())) end
+		if not owned then return false, "no garage" end
+		activeRun += 1
+		local runId = activeRun
+		state = "navigating"
+		runDetail = string.format("Walking to the ATM to fund Rug Bot ($%d).", dep)
+		MiorUI.Notify("Walking to the nearest ATM to fund Rug Bot...", 4, "info")
+		updateUi()
+		mlog("RUG_FUND_START amount=" .. tostring(dep))
+		local moved, moveErr = moveToPrompt(atmPrompt, owned, "ATM funding", tostring(atmPrompt.ActionText), runId)
+		if not moved then
+			mlog("RUG_FUND_ATM_FAIL err=" .. tostring(moveErr))
+			state = "error"; lastError = "ATM_ROUTE_FAILED — " .. tostring(moveErr); runDetail = lastError
+			return false, "ATM route failed: " .. tostring(moveErr)
+		end
+		stopMovement(); task.wait(0.35)
+		mlog("RUG_FUND_AT_ATM")
+		pcall(function() activatePrompt(atmPrompt, tostring(atmPrompt.ActionText), runId) end)
+		task.wait(0.7)
+		local netOk, net = pcall(function()
+			return require(game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Net"))
+		end)
+		if not netOk or type(net) ~= "table" or type(net.Call) ~= "function" then
+			state = "error"; return false, "bank network unavailable"
+		end
+		local bOk, bRes = pcall(net.Call, "Bank", "deposit", { amount = dep })
+		mlog("RUG_FUND_BANK ok=" .. tostring(bOk) .. " res=" .. tostring(if type(bRes) == "table" then (tostring(bRes.ok) .. "/" .. tostring(bRes.message)) else tostring(bRes)))
+		if not bOk or (type(bRes) == "table" and bRes.ok == false) then
+			state = "error"
+			local why = if type(bRes) == "table" then tostring(bRes.message or bRes.kind or "deposit failed") else tostring(bRes)
+			runDetail = "ATM_DEPOSIT_FAILED — " .. why
+			return false, why
+		end
+		task.wait(0.6)
+		pcall(net.Call, "Bank", "close", {})
+		local dOk, dRes = pcall(extrasApi.depositCrypto, dep)
+		mlog("RUG_FUND_DEPOSIT ok=" .. tostring(dOk) .. " res=" .. tostring(dRes))
+		state = "idle"
+		if not dOk or dRes == false then
+			runDetail = "Bank deposit done, but crypto deposit failed."
+			return false, "bank deposit ok, crypto deposit failed"
+		end
+		runDetail = string.format("Rug Bot funded with $%d.", dep)
+		MiorUI.Notify(string.format("Rug Bot funded with $%d. Enable it now!", dep), 5, "success")
+		updateUi()
+		return true, dep
+	end
+
 	local function goldenMaxFriesForCash(cash)
 		local c = tonumber(cash) or 0
 		-- Conservative budget estimate: about $1,460 per Golden Fry when buying pot/seed/soil/oil.
@@ -17428,6 +17505,17 @@ local function buildUiWiring()
 		rugSec:Slider("Stop loss", 2, 90, 12, "%", PAL.Red, function(v) extrasApi.crypto.stopLoss = v end)
 		rugSec:InfoCard("Needs wallet/bank balance (deposit cash at ATM first). Buys rank #1 on New, trails 8%, dumps fast.", true)
 		W.cryptoStatus = rugSec:Badge("Status", tostring(extrasApi.crypto.status), PAL.Purple)
+		rugSec:Button("Fund from cash at ATM", PAL.Green, function()
+			local cOk, cash = pcall(goldenApi.readCash)
+			local amt = math.max(50, math.min(1000, math.floor((tonumber(cash) or 0) * 0.20)))
+			task.spawn(function()
+				local ok, res = rugFundFromCash(amt)
+				if not ok then
+					MiorUI.Notify("Could not fund via ATM: " .. tostring(res), 6, "warning")
+					updateUi()
+				end
+			end)
+		end)
 		cryTab:Section("Wallet"):ButtonRow({
 			{ "Sell legacy", PAL.Red, function() pcall(extrasApi.sellLegacyCoins); updateUi() end },
 			{ "Withdraw", PAL.Green, function() pcall(extrasApi.withdrawCrypto, nil); updateUi() end },
