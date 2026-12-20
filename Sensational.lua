@@ -4611,6 +4611,17 @@ local function sprintRemote()
 	return nil
 end
 
+local function windowIsActive()
+	local activeFn = executorGlobal("isrbxactive")
+	if type(activeFn) == "function" then
+		local ok, active = pcall(activeFn)
+		if ok and active == false then
+			return false
+		end
+	end
+	return true
+end
+
 local function sprintBackendAvailable(name)
 	if name == "wave" then
 		local keyDown, keyUp = waveKeyApi()
@@ -4621,17 +4632,6 @@ local function sprintBackendAvailable(name)
 		return getVirtualInputManager() ~= nil
 	end
 	return false
-end
-
-local function windowIsActive()
-	local activeFn = executorGlobal("isrbxactive")
-	if type(activeFn) == "function" then
-		local ok, active = pcall(activeFn)
-		if ok and active == false then
-			return false
-		end
-	end
-	return true
 end
 
 local function sprintCanPress()
