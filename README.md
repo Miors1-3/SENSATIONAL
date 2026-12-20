@@ -5,13 +5,15 @@ Roblox UI/automation hub — desktop + mobile (Lynx / Delta).
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=B6503E89"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=F885D1F0"))()
 ```
 
 ## Latest build
 
-- SHA-256: B6503E8988E130DEC30EBE9FA5AD67ABE2E659D4A3C1E1DB3BC2B32DA8E740C6
-- Sprint: held LeftShift wave backend only; no focus-based remote demotion (isrbxactive was false and made it jagged)
-- 20 WalkSpeed / Sprinting=true held through navigation; remote only if key probe genuinely fails
-- Large pot = 4 potatoes; both pots used; 190s large takeout; farm while cooking
-- Mobile compact tabs + close X + FAB
+- SHA-256: F885D1F04CF352641322A4E0153B8BD80A5CDBDCF32AAD2BB464E2C93F695FD1
+- Size: 641619 bytes
+- Sprint: held LeftShift wave (stale-key edge fix; no focus demotion); remote fallback only
+- Pathfinding: anywhere-to-any-garage generic routes, all unclaimed garages tried, outer routes jump/fence fallbacks
+- Golden: exact target (1 GF = one regular pot = 1 Golden Fry), large pot = 4 potatoes, 190s large takeout
+- Farm while cooking; fence nudge steering stabilized (no rapid spin)
+- Mobile: compact tabs, tap tab to expand, X close, FAB

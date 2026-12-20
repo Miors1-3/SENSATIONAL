@@ -559,6 +559,7 @@ do
 			steer.curDir = Vector3.zero
 			steer.avoidDir = Vector3.zero
 			steer.lastAvoidAt = 0
+			steer.avoidCommitUntil = 0
 			local avoidParams = RaycastParams.new()
 			avoidParams.FilterType = Enum.RaycastFilterType.Exclude
 			avoidParams.IgnoreWater = true
@@ -586,7 +587,7 @@ do
 					-- Lightweight 3-ray whisker obstacle avoidance (throttled to ~16 Hz)
 					-- keeps the character from grinding into walls, fences, and curbs.
 					local now = os.clock()
-					if not steer.noAvoid and dist > 1.3 and (now - (steer.lastAvoidAt or 0)) >= 0.06 then
+					if not steer.noAvoid and dist > 1.3 and now >= (steer.avoidCommitUntil or 0) then
 						steer.lastAvoidAt = now
 						steer.avoidDir = Vector3.zero
 						avoidParams.FilterDescendantsInstances = { ch }
@@ -616,6 +617,9 @@ do
 									end
 								end
 							end
+						end
+						if steer.avoidDir and steer.avoidDir.Magnitude > 0.1 then
+							steer.avoidCommitUntil = now + 0.28
 						end
 					end
 					if steer.avoidDir and steer.avoidDir.Magnitude > 0.1 then
@@ -4657,7 +4661,10 @@ end
 local function pressSprint(backend)
 	if backend == "wave" then
 		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
-			return true, "already down"
+			-- Stale held key (e.g. reload mid-sprint): release first so the game
+			-- receives a fresh InputBegan edge, otherwise wave probes fail.
+			local _, upFn = waveKeyApi()
+			if upFn then pcall(upFn, Enum.KeyCode.LeftShift) end
 		end
 		local keyDown = waveKeyApi()
 		if not keyDown then
@@ -6931,11 +6938,11 @@ local goldenApi = (function()
 		local invWater = sum(inv, ITEM.water)
 		local invDonut = sum(inv, "Donut")
 
-		-- Pots: large pots cover two Golden Fries each; regular pots cover one.
-		local largeTarget = math.min(lSlots, math.ceil(target / 2))
+		-- Exact target: odd remainder uses a regular pot (1 GF); large pots only come in pairs.
+		local regularTarget = if (target % 2 == 1 and rSlots > 0) then 1 else 0
+		local largeTarget = math.min(lSlots, math.ceil((target - regularTarget) / 2))
 		local largeHave = math.min(lSlots, placedLarge + invLarge)
 		local needLargePots = math.max(0, largeTarget - largeHave)
-		local regularTarget = math.max(0, math.min(rSlots, target - 2 * largeTarget))
 		local regularHave = math.min(rSlots, placedRegular + invRegular)
 		local needRegularPots = math.max(0, regularTarget - regularHave)
 		local effectiveLarge = math.min(lSlots, largeHave + needLargePots)
@@ -8160,12 +8167,12 @@ local function followPath(path, runId, label)
 				local delta = Vector3.new(waypoint.Position.X - position.X, 0, waypoint.Position.Z - position.Z)
 				local side = if delta.Magnitude > 0.1 then Vector3.new(-delta.Z, 0, delta.X).Unit * nudgeSign else Vector3.new(nudgeSign, 0, 0)
 				nudgeSign = -nudgeSign
-				if type(steer) == "table" then steer.target = position + side * 2.8 end
+				if type(steer) == "table" then steer.noAvoid = true; steer.target = position + side * 2.8 end
 				local nudgeUntil = os.clock() + 0.48
 				while os.clock() < nudgeUntil and runId == activeRun and uiStillValid() and not paused and not blockedAt do
 					task.wait(0.06)
 				end
-				if type(steer) == "table" then steer.target = waypoint.Position end
+				if type(steer) == "table" then steer.noAvoid = false; steer.avoidCommitUntil = 0; steer.target = waypoint.Position end
 			end
 			if now - lastProgress >= CONFIG.StuckSeconds then
 				reason = "stuck near waypoint " .. index
@@ -9066,8 +9073,15 @@ local function placePots(runId, owned)
 				end
 			end
 		end
-		-- v8: keep placing until both stove slots are filled (or pot stock runs out).
-		-- Stopping at ceil(remaining/2) left the second Large Cooking Pot unused.
+		-- Exact target: stop once the placed pots cover the remaining Golden Fries.
+		-- Odd targets use one regular pot (1 GF), so ceil(rem/2) is still the pot count.
+		if workerMode == "golden" and totalOwned > 0 then
+			local remGf = math.max(0, (goldenApi.cfg.desired or 12) - (goldenApi.cfg.produced or 0))
+			local maxNeededPots = math.max(1, math.ceil(remGf / 2))
+			if totalOwned >= maxNeededPots then
+				return true, string.format("target_ready %d/%d", totalOwned, totalSlots)
+			end
+		end
 		if not targetPrompt then
 			if totalSlots > 0 and totalOwned >= totalSlots then
 				return true, string.format("full %d/%d", totalOwned, totalSlots)
@@ -9170,7 +9184,11 @@ local function placePots(runId, owned)
 			local hum, _, ch = getCharacterParts()
 			if not (hum and ch) then return end
 			local bp = LocalPlayer:FindFirstChildOfClass("Backpack")
-			for _, potName in ipairs({ "Large Cooking Pot", "Cooking Pot" }) do
+			local potOrder = { "Large Cooking Pot", "Cooking Pot" }
+			if workerMode == "golden" and ((goldenApi.cfg.desired or 0) % 2 == 1) then
+				potOrder = { "Cooking Pot", "Large Cooking Pot" }
+			end
+			for _, potName in ipairs(potOrder) do
 				local tool = ch:FindFirstChild(potName) or (bp and bp:FindFirstChild(potName))
 				if not tool and goldenApi and goldenApi.findMainSlot then
 					local slot = goldenApi.findMainSlot(potName)
@@ -11631,13 +11649,13 @@ local function followDeliveryPath(path, runId, label, finalReachedRadius)
 					elseif (not hitL or not hitL.Instance.CanCollide) then -baseSide
 					else baseSide * nudgeSign
 				nudgeSign = -nudgeSign
-				if type(steer) == "table" then steer.target = pos + side * 3.0 end
+				if type(steer) == "table" then steer.noAvoid = true; steer.target = pos + side * 3.0 end
 				local nudgeUntil = os.clock() + 0.5
 				while os.clock() < nudgeUntil and runId == activeRun and uiStillValid() and not paused and not blockedAt do
 					sprintApi.update()
 					task.wait(0.06)
 				end
-				if type(steer) == "table" then steer.target = waypoint.Position end
+				if type(steer) == "table" then steer.noAvoid = false; steer.avoidCommitUntil = 0; steer.target = waypoint.Position end
 			end
 			if now - lastProgress >= DELIVERY.StuckSeconds then
 				reason = string.format("stuck near waypoint %d of %s", index, label)
@@ -12166,7 +12184,7 @@ function CONFIG._garage.garageClaimNearest(runId)
 	local cands = CONFIG._garage.garageClaimCandidates(root, overhead)
 	if #cands == 0 then return nil, "NO_UNCLAIMED_GARAGE" end
 	local lastReason = "no route tried"
-	for ci = 1, math.min(#cands, 6) do
+	for ci = 1, #cands do
 		if runId ~= activeRun or not uiStillValid() then return nil, "cancelled" end
 		if not ensureActive(runId) then return nil, "cancelled" end
 		local c = cands[ci]
@@ -13978,9 +13996,21 @@ local function runCycle(runId)
 		return a.stoveIndex < b.stoveIndex
 	end)
 
-	-- v8: use EVERY placed pot in this round (both Large Cooking Pots), not just
-	-- enough to cover the remaining count. This matches the user-requested
-	-- two-pot cook and avoids leaving a placed large pot idle.
+	-- Exact target: only fill pots needed for the remaining count, so target 1
+	-- (one regular pot) makes exactly 1 Golden Fry and target 4 uses both large pots.
+	if workerMode == "golden" then
+		local remaining = math.max(0, goldenApi.cfg.desired - goldenApi.cfg.produced)
+		if remaining > 0 then
+			local kept, gain = {}, 0
+			for _, rec in ipairs(ownedRecords) do
+				if rec.kind ~= "unknown" and gain < remaining then
+					table.insert(kept, rec)
+					gain += if rec.kind == "large" then 2 else 1
+				end
+			end
+			if #kept > 0 then ownedRecords = kept end
+		end
+	end
 
 	for _, rec in ipairs(ownedRecords) do
 		if rec.kind == "unknown" then
@@ -14190,16 +14220,27 @@ local function goldenPlanOuterPath(goals, runId)
 	end
 	local pathfinding = game:GetService("PathfindingService")
 	local lastReason = "no goal tried"
-	for _, agentRadius in ipairs({ 2.2, 1.6, 1.2 }) do
+	-- From anywhere on the map: try fence-avoiding routes first with jump allowed,
+	-- then progressively relax fence cost / agent radius so a distant garage can
+	-- still be reached when fences or tight alleys block the ideal route.
+	local specs = {
+		{ radius = 2.2, costs = { Fence = 8, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.6, costs = { Fence = 4, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.2, costs = { Fence = 2 } },
+		{ radius = 2.2, costs = nil },
+		{ radius = 1.2, costs = nil },
+	}
+	for _, spec in ipairs(specs) do
 		for _, goal in ipairs(goals) do
 			if runId ~= activeRun or not uiStillValid() then return nil, "cancelled" end
-			local path = pathfinding:CreatePath({
-				AgentRadius = agentRadius,
+			local params = {
+				AgentRadius = spec.radius,
 				AgentHeight = 5,
-				AgentCanJump = false,
+				AgentCanJump = true,
 				WaypointSpacing = 2.5,
-				Costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge },
-			})
+			}
+			if spec.costs then params.Costs = spec.costs end
+			local path = pathfinding:CreatePath(params)
 			local res = { done = false, ok = false, err = nil }
 			task.spawn(function()
 				local ok, err = pcall(function() path:ComputeAsync(startPos, goal) end)
@@ -14207,7 +14248,7 @@ local function goldenPlanOuterPath(goals, runId)
 				res.err = err
 				res.done = true
 			end)
-			local deadline = os.clock() + 4.5
+			local deadline = os.clock() + 8.0
 			while not res.done and os.clock() < deadline do
 				if runId ~= activeRun or not uiStillValid() then
 					pcall(function() path:Destroy() end)
@@ -14226,7 +14267,7 @@ local function goldenPlanOuterPath(goals, runId)
 			if res.done and res.ok and path.Status == Enum.PathStatus.Success then
 				local wps = path:GetWaypoints()
 				local finish = wps[#wps]
-				if finish and finish.Position and flatDistance(finish.Position, goal) <= 6 then
+				if #wps >= 2 and finish and finish.Position and flatDistance(finish.Position, goal) <= 12 then
 					return path, "ok"
 				end
 				lastReason = "path ended away from goal"
@@ -14850,8 +14891,9 @@ local function goldenBuildPlan(runId, owned, stoves, invOverride)
 	end
 	local maxSlots = math.min(gp.maxPotSlots or 6, math.max(totalStoveSlots, math.min(gp.maxPotSlots or 6, #stoves * 2)))
 	if maxSlots <= 0 then maxSlots = gp.maxPotSlots or 2 end
-	-- Prioritize Large Cooking Pots for every empty stove slot!
-	local regularSlots = math.min(placedRegular, maxSlots)
+	-- Exact target: any odd target needs one regular pot for the single fry remainder.
+	local wantRegular = (math.floor(tonumber(goldenApi.cfg.desired) or 0) % 2 == 1) and 1 or 0
+	local regularSlots = math.min(maxSlots, math.max(placedRegular, wantRegular))
 	local largeSlots = math.max(0, maxSlots - regularSlots)
 	local cash = goldenApi.readCash()
 	local plan = goldenApi.computePlan(goldenApi.cfg.desired, largeSlots, regularSlots, {
@@ -14883,10 +14925,8 @@ end
 local function goldenFarmUntilReady(runId, owned, remaining)
 	local humanoid = getCharacterParts()
 	if not humanoid then return false, "CHARACTER_LOST" end
-	local cfgLarge = tonumber(goldenApi.cfg.largeSlots) or 0
-	local cfgRegular = tonumber(goldenApi.cfg.regularSlots) or 0
-	local slotPotatoes = cfgLarge * 4 + cfgRegular * 2
-	local wantPotatoes = math.max(remaining * 2, slotPotatoes)
+	-- Every Golden Fry costs 2 potatoes (large = 4 for 2, regular = 2 for 1).
+	local wantPotatoes = math.max(2, remaining * 2)
 	local startedAt = os.clock()
 	local maxSeconds = math.max(360, math.min(5400, remaining * 100))
 	local lastRefresh = goldenApi.cfg.lastRefreshAt or 0
