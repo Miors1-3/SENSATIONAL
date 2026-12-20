@@ -14273,9 +14273,11 @@ local function goldenPlanOuterPath(goals, runId)
 	-- then progressively relax fence cost / agent radius so a distant garage can
 	-- still be reached when fences or tight alleys block the ideal route.
 	local specs = {
-		{ radius = 2.2, costs = { Fence = 8, Wall = math.huge, Barrier = math.huge } },
-		{ radius = 1.6, costs = { Fence = 4, Wall = math.huge, Barrier = math.huge } },
-		{ radius = 1.2, costs = { Fence = 2 } },
+		-- Strongest preference first: never route through fences/barriers when a detour exists.
+		{ radius = 2.2, costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.6, costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.4, costs = { Fence = 25, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.2, costs = { Fence = 6 } },
 		{ radius = 2.2, costs = nil },
 		{ radius = 1.2, costs = nil },
 	}
@@ -17592,7 +17594,11 @@ local function readSurvivalBars()
 		end
 		return if value <= 1 then value * 100 else value
 	end
-	return asPercent(foodValue and foodValue.Value), asPercent(waterValue and waterValue.Value)
+	local h = asPercent(foodValue and foodValue.Value)
+	local w = asPercent(waterValue and waterValue.Value)
+	if h == nil then h = asPercent(LocalPlayer:GetAttribute("Hunger")) end
+	if w == nil then w = asPercent(LocalPlayer:GetAttribute("Water")) end
+	return h, w
 end
 
 -- auto eat
