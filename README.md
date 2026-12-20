@@ -5,14 +5,13 @@ Roblox UI/automation hub — desktop + mobile (Lynx / Delta).
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=15E34524"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=9A11B57A"))()
 ```
 
-## Latest — 15E34524
+## Latest — 9A11B57A
 
-- Automatic game restart/rejoin disabled by default; anti-AFK key tick starts at load
-- ESP safe mode: UniversalSkeleton inlined (no runtime HTTP fetch), ESP and blue outline OFF by default, ban warning
-- Under-map CFrame tunnel travel added (optional, default OFF, experimental)
-- Garage tunnel-claim shortcut (only when tunnel enabled)
-- Fence-free no-jump outer paths; exact target; sell/restock; calculator; crypto rug bot
-- SHA-256: 15E34524D5772B9F7F1827B46688F32E5A4D8B0774CFD60C0FDE7914206A1B33
+- Integrated adapted Serenity/Adonis block: closes Core.Anti threads, hooks Detected (single constant match), LocalPlayer.Kick, and Net.Fire RefreshHairs block
+- Auto-rejoin/restart disabled; anti-AFK starts at load
+- ESP inlined and OFF by default; tunnel CFrame travel optional default OFF
+- Exact target, golden calc/sell, crypto rug bot, fence-free no-jump routes
+- SHA-256: 9A11B57A1BD7224B5FAFF16A2E37807297A0F8D914F62E07BC13514E0B9BC3AA

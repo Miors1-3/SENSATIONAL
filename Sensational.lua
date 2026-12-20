@@ -247,6 +247,89 @@ else
 	mlog("ADONIS_PATCH skipped (__m_no_adonis)")
 end
 -- ADONIS_PATCH_END
+-- SERENITY_PATCH_BEGIN — adapted from the user-provided snippet (Dec 19 2026).
+-- The original query {Constants={"Detected","crash"}} no longer matches this Adonis
+-- build (Detected now has constants Core, Remote, Functions, Anti, Send, Get,
+-- Detected, Disconnect, Kill). Single-constant match works and was live-tested:
+-- 3 Core.Anti threads closed, Detected/Kick/Net.Fire hooks installed.
+do
+	local function slog(x) pcall(mlog, "SERENITY_" .. tostring(x)) end
+	local Detected = nil
+	pcall(function()
+		Detected = filtergc("function", { Constants = { "Detected" } }, true)
+	end)
+	local closed, failed = 0, 0
+	pcall(function()
+		for _, t in next, getreg() do
+			if type(t) == "thread" then
+				local ok, src = pcall(debug.info, t, 1, "s")
+				if ok and src and (src:match("%.Core%.Anti") or src:match("%.Plugins%.AntiCheat")) then
+					if pcall(coroutine.close, t) then closed += 1 else failed += 1 end
+				end
+			end
+		end
+	end)
+	slog(string.format("THREADS closed=%d failed=%d", closed, failed))
+	if type(Detected) == "function" then
+		local hookedAlready = false
+		pcall(function() hookedAlready = isfunctionhooked(Detected) == true end)
+		if not hookedAlready then
+			local Hook = function(...)
+				slog("DETECTED_HOOK_YIELD")
+				coroutine.yield()
+				return task.wait(9e9)
+			end
+			pcall(function() setstackhidden(Hook, true) end)
+			local ok, err = pcall(hookfunction, Detected, Hook)
+			slog("DETECTED hooked=" .. tostring(ok) .. " err=" .. tostring(err))
+		else
+			slog("DETECTED already_hooked=true")
+		end
+	else
+		slog("DETECTED found=false")
+	end
+	local lp = game:GetService("Players").LocalPlayer
+	if lp then
+		local kHooked = false
+		pcall(function() kHooked = isfunctionhooked(lp.Kick) == true end)
+		if not kHooked then
+			local old
+			local Hook = newcclosure(function(...)
+				if not checkcaller() then
+					slog("KICK_BLOCKED")
+					task.wait(9e9)
+					return
+				end
+				return old(...)
+			end)
+			pcall(function() setstackhidden(Hook, true) end)
+			local ok, oldFn = pcall(hookfunction, lp.Kick, Hook)
+			if ok then old = oldFn end
+			slog("KICK hooked=" .. tostring(ok))
+		else
+			slog("KICK already_hooked=true")
+		end
+	end
+	local okNet, Net = pcall(require, game:GetService("ReplicatedStorage"):WaitForChild("Shared"):WaitForChild("Net"))
+	if okNet and type(Net) == "table" and type(Net.Fire) == "function" then
+		local fHooked = false
+		pcall(function() fHooked = isfunctionhooked(Net.Fire) == true end)
+		if fHooked then pcall(restorefunction, Net.Fire); slog("NETFIRE restored=true") end
+		local oldFire
+		local ok, oldFn = pcall(hookfunction, Net.Fire, function(r, ...)
+			if r == "RefreshHairs" then
+				slog("REFRESHHAIRS_BLOCKED")
+				return
+			end
+			return oldFire(r, ...)
+		end)
+		if ok then oldFire = oldFn end
+		slog("NETFIRE hooked=" .. tostring(ok))
+	else
+		slog("NETFIRE unavailable")
+	end
+end
+-- SERENITY_PATCH_END
 
 do
 	local prevCleanup = rawget(__ENV, "__m_clean")
