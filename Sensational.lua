@@ -14273,13 +14273,14 @@ local function goldenPlanOuterPath(goals, runId)
 	-- then progressively relax fence cost / agent radius so a distant garage can
 	-- still be reached when fences or tight alleys block the ideal route.
 	local specs = {
-		-- Strongest preference first: never route through fences/barriers when a detour exists.
-		{ radius = 2.2, costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge } },
-		{ radius = 1.6, costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge } },
-		{ radius = 1.4, costs = { Fence = 25, Wall = math.huge, Barrier = math.huge } },
-		{ radius = 1.2, costs = { Fence = 6 } },
-		{ radius = 2.2, costs = nil },
-		{ radius = 1.2, costs = nil },
+		-- Prefer walk-only, fence-free detours. AgentCanJump=false stops the pathfinder
+		-- from choosing jump links over blocking fences near some garage yards.
+		{ radius = 2.2, jump = false, costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.6, jump = false, costs = { Fence = math.huge, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.6, jump = false, costs = { Fence = 30, Wall = math.huge, Barrier = math.huge } },
+		{ radius = 1.2, jump = false, costs = nil },
+		{ radius = 2.2, jump = true, costs = nil },
+		{ radius = 1.2, jump = true, costs = nil },
 	}
 	for _, spec in ipairs(specs) do
 		for _, goal in ipairs(goals) do
@@ -14287,7 +14288,7 @@ local function goldenPlanOuterPath(goals, runId)
 			local params = {
 				AgentRadius = spec.radius,
 				AgentHeight = 5,
-				AgentCanJump = true,
+				AgentCanJump = spec.jump == true,
 				WaypointSpacing = 2.5,
 			}
 			if spec.costs then params.Costs = spec.costs end
@@ -15197,6 +15198,26 @@ local function runGoldenLoop(runId)
 							local okM, errM = moveToPrompt(fmPrompt, ownNow, "Food Mart donuts", "Talk", runId)
 							mlog("FOODMART_MOVE_FALLBACK ok=" .. tostring(okM) .. " err=" .. tostring(errM))
 							arrived = okM == true
+						end
+					end
+					if not arrived and tgt then
+						-- Direct-coordinate fallback: Foodmart NPC sits behind a tight counter
+						-- where safe floor-stand sampling fails. Path to nearby floor points.
+						local goals = {}
+						for _, o in ipairs({ {0, 4}, {0, -4}, {4, 0}, {-4, 0}, {0, 6}, {0, -6}, {6, 0}, {-6, 0} }) do
+							goals[#goals + 1] = Vector3.new(tgt.X + o[1], 0.6, tgt.Z + o[2])
+						end
+						local cPath, cErr = goldenPlanOuterPath(goals, runId)
+						if cPath then
+							local okC, errC = followDeliveryPath(cPath, runId, "Food Mart donuts coords")
+							arrived = okC == true
+							if arrived then
+								local _, prNow = getCharacterParts()
+								if prNow and not promptInRange(fmPrompt, prNow) then pcall(approachPromptDirect, fmPrompt, runId, 2.5); task.wait(0.2) end
+							end
+							mlog("FOODMART_COORD_PATH ok=" .. tostring(arrived) .. " err=" .. tostring(errC))
+						else
+							mlog("FOODMART_COORD_PATH err=" .. tostring(cErr))
 						end
 					end
 					stopMovement(); task.wait(0.4)
