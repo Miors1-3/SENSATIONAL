@@ -3309,9 +3309,18 @@ local MiorUI = (function()
 
 		local tabs = {}
 		local activeTab = nil
+		-- Mobile compact mode: only the tab rail is visible; tapping a tab expands.
+		local compactMode = false
+		local function applyCompact(on)
+			compactMode = on == true
+			paneFrame.Visible = not compactMode
+			edge.Size = UDim2.fromOffset(if compactMode then RAIL_W + 18 else WIN_W, WIN_H)
+			titleLbl.Text = if compactMode then "Sensational" else tostring(library.title or "Sensational")
+		end
 
-		local function selectTab(t)
+		local function selectTab(t, keepCompact)
 			closeDropdown()
+			if compactMode and not keepCompact then applyCompact(false) end
 			activeTab = t
 			for _, other in ipairs(tabs) do
 				local on = other == t
@@ -3319,6 +3328,35 @@ local MiorUI = (function()
 				other.btn.TextColor3 = if on then X.Accent else X.TabInactive
 			end
 		end
+
+		-- Title bar buttons (touch friendly): compact tabs-only toggle and close.
+		local function addTitleButton(txt, rightOffset, cb)
+			local b = Instance.new("TextButton")
+			b.Active = true
+			b.AutoButtonColor = false
+			b.BackgroundColor3 = X.CtrlTop
+			b.BackgroundTransparency = 0.15
+			b.BorderSizePixel = 0
+			b.AnchorPoint = Vector2.new(1, 0.5)
+			b.Position = UDim2.new(1, rightOffset, 0.5, 0)
+			b.Size = UDim2.fromOffset(24, 24)
+			b.Font = Enum.Font.Code
+			b.TextSize = 15
+			b.TextColor3 = X.TextBright
+			b.Text = txt
+			b.ZIndex = 30
+			b.Parent = bg
+			corner(b, 2)
+			b.Activated:Connect(function() pcall(cb) end)
+			return b
+		end
+		local closeBtn = addTitleButton("X", -5, function()
+			closeDropdown()
+			edge.Visible = false
+		end)
+		local compactBtn = addTitleButton("-", -32, function()
+			applyCompact(not compactMode)
+		end)
 
 		local winApi = {}
 		function winApi:UpdateKeybind(kc)
@@ -3389,7 +3427,7 @@ local MiorUI = (function()
 			tBtn.MouseLeave:Connect(function()
 				if activeTab ~= rec then tBtn.TextColor3 = X.TabInactive end
 			end)
-			if idx == 1 then selectTab(rec) end
+			if idx == 1 then selectTab(rec, true) end
 
 			local seq = 0
 			local function nextOrder()
@@ -4057,6 +4095,7 @@ local MiorUI = (function()
 			return tabApi
 		end
 
+		if UIS.TouchEnabled and vp.X < 900 then applyCompact(true) end
 		return winApi
 	end
 
@@ -4501,12 +4540,11 @@ local SPRINT = {
 	-- v7: prefer the game's own Net.Sprint remote (no synthetic keyboard input);
 	-- set __ENV.__m_sprint_backend = "wave" before load to restore the old order for A/B.
 	BackendOrder = (function()
-		if rawget(__ENV, "__m_sprint_backend") == "wave" then return { "wave", "remote" } end
-		if rawget(__ENV, "__m_potato_prompt_only") == true then return { "wave", "remote" } end
-		-- Prefer Net.Sprint remote first: works 100% reliably whether Roblox is focused
-		-- or tabbed-out/AFK, never sticks Shift, and recovers cleanly after stamina drain.
-		-- Falls back automatically to LeftShift hold ("wave") if Net.Sprint is unavailable.
-		return { "remote", "wave" }
+		if rawget(__ENV, "__m_sprint_backend") == "remote" then return { "remote", "wave" } end
+		-- v8 sprint fix: held Shift key is smooth & continuous. stopMovement keeps it
+		-- held across waypoint stops while state=="navigating", so no release/re-press
+		-- jaggedness. Remote is only the fallback if key input is unavailable/rejected.
+		return { "wave", "remote" }
 	end)(),
 	VerifySeconds = 1.5,
 	ProbeRetrySeconds = 0.45,
@@ -4554,8 +4592,8 @@ local function sprintRefresh()
 end
 
 local function waveKeyApi()
-	local down = executorGlobal("keydown") or executorGlobal("keypress")
-	local up = executorGlobal("keyup") or executorGlobal("keyrelease")
+	local down = executorGlobal("keypress") or executorGlobal("keydown")
+	local up = executorGlobal("keyrelease") or executorGlobal("keyup")
 	if type(down) == "function" and type(up) == "function" then
 		return down, up
 	end
@@ -4630,7 +4668,7 @@ local function pressSprint(backend)
 		end
 		-- Prefer Win32 VK 0xA0 first (standard across Wave/Lynx/Seliware); fall back
 		-- to Enum.KeyCode.LeftShift only if 0xA0 errors.
-		local argsToTry = if sprint.waveKeyArg ~= nil then { sprint.waveKeyArg } else { SPRINT.VkLeftShift, Enum.KeyCode.LeftShift }
+		local argsToTry = if sprint.waveKeyArg ~= nil then { sprint.waveKeyArg } else { Enum.KeyCode.LeftShift, SPRINT.VkLeftShift }
 		local lastErr = "keydown failed"
 		for _, keyArg in ipairs(argsToTry) do
 			local ok, err = pcall(keyDown, keyArg)
@@ -7528,21 +7566,30 @@ local function visiblePotatoData(pot)
 end
 
 local function getPotKind(pot, prompt)
+	-- 1) Physical pot size is authoritative (large ~1.51, regular ~1.08).
+	--    Prompt.ObjectText can say generic "Cooking Pot" even on a Large pot, so
+	--    it must never override the actual size (caused 2/4 potato fills).
+	local ok, size = pcall(function()
+		return pot.Size
+	end)
+	if ok and size and size.X > 0.1 then
+		return if size.X >= 1.3 then "large" else "regular"
+	end
+	-- 2) Server ingredient counter "(0/4)" => large, "(0/2)" => regular.
+	if prompt then
+		local n = string.match(tostring(prompt.ActionText or ""), "%(%s*%d+%s*/%s*(%d+)%s*%)")
+		if n then
+			local maxN = tonumber(n)
+			if maxN and maxN >= 4 then return "large" end
+			if maxN and maxN >= 2 then return "regular" end
+		end
+	end
+	-- 3) ObjectText fallback only.
 	local objectText = if prompt then tostring(prompt.ObjectText) else ""
 	if string.find(objectText, "Large", 1, true) then
 		return "large"
 	elseif string.find(objectText, "Cooking Pot", 1, true) then
 		return "regular"
-	end
-	local ok, size = pcall(function()
-		return pot.Size
-	end)
-	if ok and size then
-		if size.X >= 1.3 then
-			return "large"
-		elseif size.X > 0.1 then
-			return "regular"
-		end
 	end
 	return "unknown"
 end
@@ -9031,14 +9078,8 @@ local function placePots(runId, owned)
 				end
 			end
 		end
-		-- In Golden Fries mode, stop placing once already-placed pots cover the remaining target
-		if workerMode == "golden" and totalOwned > 0 then
-			local remGf = math.max(0, (goldenApi.cfg.desired or 12) - (goldenApi.cfg.produced or 0))
-			local maxNeededPots = math.max(1, math.ceil(remGf / 2))
-			if totalOwned >= maxNeededPots then
-				return true, string.format("target_ready %d/%d", totalOwned, totalSlots)
-			end
-		end
+		-- v8: keep placing until both stove slots are filled (or pot stock runs out).
+		-- Stopping at ceil(remaining/2) left the second Large Cooking Pot unused.
 		if not targetPrompt then
 			if totalSlots > 0 and totalOwned >= totalSlots then
 				return true, string.format("full %d/%d", totalOwned, totalSlots)
@@ -9122,6 +9163,19 @@ local function placePots(runId, owned)
 		if livePrompt ~= targetPrompt or not livePrompt.Enabled or tostring(livePrompt.ActionText) ~= action then
 			continue
 		end
+		-- Walk closer before holding E: being at the outer activation edge caused Place Pot
+		-- to fall through / not confirm. Aim to be within ~1.4 studs inside prompt reach.
+		do
+			local _, pr = getCharacterParts()
+			local ppos = promptWorldPosition(livePrompt)
+			local maxD = tonumber(livePrompt.MaxActivationDistance) or 8
+			if pr and ppos and (pr.Position - ppos).Magnitude > (maxD - 1.4) then
+				mlog(string.format("PLACE_CLOSER dist=%.2f max=%.2f", (pr.Position - ppos).Magnitude, maxD))
+				local closerOk, closerErr = approachPromptDirect(livePrompt, runId, 2.5)
+				if not closerOk and closerErr == "cancelled" then return false, "cancelled" end
+				task.wait(0.12)
+			end
+		end
 		-- Prefer Large Cooking Pot first, then regular Cooking Pot (from Character, Backpack, or M inventory)
 		local potEquipped = false
 		pcall(function()
@@ -9165,6 +9219,11 @@ local function placePots(runId, owned)
 				return false, "NO_POTS_TO_PLACE — no Large Cooking Pot or Cooking Pot in inventory/backpack"
 			end
 		end
+		local finalPrompt = directPrompt(targetStove)
+		if not finalPrompt or not finalPrompt.Enabled or tostring(finalPrompt.ActionText) ~= action then
+			continue
+		end
+		targetPrompt = finalPrompt
 		state = "interacting"
 		runDetail = string.format("Placing pot on Stove %d.", targetIndex)
 		updateUi()
@@ -9826,6 +9885,13 @@ local function waitForGoldenAndTake(runId, records, owned, opts)
 			end
 		end
 
+		-- While pots cook, do useful potato work: harvest/replant/water when there
+		-- is comfortable time before the next golden window. Stop farming with 20s
+		-- spare so we are standing at the pot for a 3m10s large takeout.
+		if not ready and type(opts) == "table" and type(opts.onWait) == "function" then
+			local spare = if nextDue == math.huge then 999 else nextDue
+			if spare > 35 then pcall(opts.onWait) end
+		end
 		-- Early (in-fill) takeout: take what is ready/due, then hand control back so
 		-- the remaining pots get filled instead of waiting for the whole batch.
 		if readyOnly and not ready and not inWindow and (nextDue == math.huge or nextDue > 2) then
@@ -13924,23 +13990,9 @@ local function runCycle(runId)
 		return a.stoveIndex < b.stoveIndex
 	end)
 
-	-- Golden target run: only fill as many pots as the remaining target needs so
-	-- the last cycle does not over-fill pots it has no potatoes for.
-	if workerMode == "golden" then
-		local remaining = math.max(0, goldenApi.cfg.desired - goldenApi.cfg.produced)
-		if remaining > 0 then
-			local kept, gain = {}, 0
-			for _, rec in ipairs(ownedRecords) do
-				if rec.kind ~= "unknown" and gain < remaining then
-					table.insert(kept, rec)
-					gain += if rec.kind == "large" then 2 else 1
-				end
-			end
-			if #kept > 0 then
-				ownedRecords = kept
-			end
-		end
-	end
+	-- v8: use EVERY placed pot in this round (both Large Cooking Pots), not just
+	-- enough to cover the remaining count. This matches the user-requested
+	-- two-pot cook and avoids leaving a placed large pot idle.
 
 	for _, rec in ipairs(ownedRecords) do
 		if rec.kind == "unknown" then
@@ -14021,7 +14073,15 @@ local function runCycle(runId)
 		end
 	end
 	if #remaining > 0 then
-		local waited, takeError = waitForGoldenAndTake(runId, remaining, owned)
+		-- Overlap: keep growing/harvesting potatoes while the current pots cook.
+		local lastCookFarmAt = 0
+		local function cookFarmPass()
+			if os.clock() - lastCookFarmAt < 18 then return end
+			lastCookFarmAt = os.clock()
+			local okF, resF = farmOnePass("potato", runId, owned)
+			mlog("COOK_FARM_PASS ok=" .. tostring(okF) .. " res=" .. tostring(resF))
+		end
+		local waited, takeError = waitForGoldenAndTake(runId, remaining, owned, { onWait = cookFarmPass })
 		if takeError == "cancelled" then
 			return
 		end
@@ -14835,7 +14895,10 @@ end
 local function goldenFarmUntilReady(runId, owned, remaining)
 	local humanoid = getCharacterParts()
 	if not humanoid then return false, "CHARACTER_LOST" end
-	local wantPotatoes = if (goldenApi.cfg.regularSlots or 0) <= 0 then math.ceil(remaining / 2) * 4 else remaining * 2
+	local cfgLarge = tonumber(goldenApi.cfg.largeSlots) or 0
+	local cfgRegular = tonumber(goldenApi.cfg.regularSlots) or 0
+	local slotPotatoes = cfgLarge * 4 + cfgRegular * 2
+	local wantPotatoes = math.max(remaining * 2, slotPotatoes)
 	local startedAt = os.clock()
 	local maxSeconds = math.max(360, math.min(5400, remaining * 100))
 	local lastRefresh = goldenApi.cfg.lastRefreshAt or 0
