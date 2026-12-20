@@ -4410,9 +4410,9 @@ local sessionStats = {
 local serverJoinClock = os.clock()
 local autoEatConfig = {
 	enabled = true,
-	eatBelow = 35,
-	autoBuy = false,
-	foodToBuy = 5,
+	eatBelow = 30,
+	autoBuy = true,
+	foodToBuy = 3,
 	lastNote = "idle",
 }
 local statsOverlayEnabled = false
@@ -4750,6 +4750,11 @@ local function sprintRelease(reason)
 end
 
 local function chooseSprintBackend()
+	-- Tabbed out: wave/key input does not reach Roblox, so use the game's own
+	-- remote immediately (continuous pulses below keep Sprinting active).
+	if not windowIsActive() and not sprint.bad["remote"] and sprintBackendAvailable("remote") then
+		return "remote"
+	end
 	if sprint.preferred and not sprint.bad[sprint.preferred] and sprintBackendAvailable(sprint.preferred) then
 		return sprint.preferred
 	end
@@ -4849,6 +4854,15 @@ local function sprintUpdate()
 		return
 	end
 
+	-- Tab-out continuity: swap held Shift -> game remote as soon as focus is lost.
+	if sprint.backend == "wave" and not windowIsActive() then
+		sprintRelease("window unfocused -> remote")
+		sprint.preferred = "remote"
+		sprint.releasedAt = os.clock() - 0.2
+		sprintStart()
+		return
+	end
+
 	-- Stamina hysteresis: pause cleanly when depleted, immediately re-engage once recovered.
 	local stamRaw = LocalPlayer:GetAttribute("Stamina")
 	local stam = if type(stamRaw) == "number" then stamRaw else 1
@@ -4867,6 +4881,13 @@ local function sprintUpdate()
 	if sprintingNow or speedUp then
 		sprint.droppedAt = nil
 		sprint.dropFires = nil
+		-- Remote keep-alive while moving (game may clear Sprinting at stops; this
+		-- also keeps tabbed-out runs sprinting without needing Shift input).
+		if sprint.backend == "remote" and moving and os.clock() - (sprint.remotePulseAt or 0) >= 0.35 then
+			sprint.remotePulseAt = os.clock()
+			local rr = sprintRemote()
+			if rr then pcall(function() rr:FireServer(true) end) end
+		end
 		if not sprint.verified then
 			sprint.verified = true
 			sprint.preferred = sprint.backend
@@ -6983,7 +7004,9 @@ local goldenApi = (function()
 		-- Water: 1 Water tool is infinite for watering all plants, plus 3 extra for drinking.
 		local waterHave = invWater + (if opts.hasWaterTool == true then 1 else 0)
 		local waterNeed = math.max(0, 4 - waterHave)
-		local donutNeed = math.max(0, 3 - invDonut)
+		-- Food stock scales with cash: 3 / 6 / 9 / 10 donuts; eat below 30.
+		local foodWant = if (cash or 0) >= 10000 then 10 elseif (cash or 0) >= 6000 then 9 elseif (cash or 0) >= 3000 then 6 else 3
+		local donutNeed = math.max(0, foodWant - invDonut)
 		local cycles = fullCycles + (if rem > 0 then 1 else 0)
 		if cycles < 1 then cycles = 1 end
 
@@ -12062,6 +12085,10 @@ function DELIVERY._walkDirectToPoint(runId, targetPos, doneFn, timeout)
 			-- Side-step longer each time instead of standing still so corners,
 			-- curbs and the truck edge do not turn into a pause outside the store.
 			stuckSteps += 1
+			if stuckSteps > 5 then
+				stopMovement()
+				return false, "direct walk stuck (fence/obstacle)"
+			end
 			humanoid.Jump = true
 			local pos = root.Position
 			local delta = Vector3.new(target.X - pos.X, 0, target.Z - pos.Z)
@@ -12069,12 +12096,15 @@ function DELIVERY._walkDirectToPoint(runId, targetPos, doneFn, timeout)
 			local side = Vector3.new(-dir.Z, 0, dir.X) * nudgeSign
 			nudgeSign = -nudgeSign
 			local reach = 2.0 + math.min(stuckSteps, 4) * 0.9
+			steer.noAvoid = true
 			steer.target = pos + side * reach + dir * 0.4
 			local nudgeUntil = os.clock() + 0.45
 			while os.clock() < nudgeUntil and runId == activeRun and uiStillValid() and not paused do
 				sprintApi.update()
 				task.wait(0.05)
 			end
+			steer.noAvoid = false
+			steer.avoidCommitUntil = 0
 			humanoid, root = getCharacterParts()
 			if not humanoid or not root then
 				stopMovement()
@@ -15133,11 +15163,23 @@ local function runGoldenLoop(runId)
 					state = "navigating"; runDetail = "Golden Fries: walking to Food Mart for donuts..."; updateUi()
 					mlog("FOODMART_TRAVEL_START")
 					local pathObj = goldenPlanOuterPath({ tgt }, runId)
+					local arrived = false
 					if pathObj then
-						followDeliveryPath(pathObj, runId, "Food Mart donuts")
-						stopMovement(); task.wait(0.4)
-						mlog("FOODMART_TRAVEL_DONE")
+						local okF = followDeliveryPath(pathObj, runId, "Food Mart donuts")
+						arrived = okF == true
 					end
+					if not arrived then
+						-- Path may fail from inside a shop/near a fence; use the generic prompt
+						-- mover (also retries radii) so we actually stand at the Foodmart NPC.
+						local ownNow = getOwnedGarage(cr)
+						if ownNow then
+							local okM, errM = moveToPrompt(fmPrompt, ownNow, "Food Mart donuts", "Talk", runId)
+							mlog("FOODMART_MOVE_FALLBACK ok=" .. tostring(okM) .. " err=" .. tostring(errM))
+							arrived = okM == true
+						end
+					end
+					stopMovement(); task.wait(0.4)
+					mlog("FOODMART_TRAVEL_DONE arrived=" .. tostring(arrived))
 				end
 			end
 			pcall(goldenApi.callShopBag, "Foodmart")
@@ -16821,6 +16863,7 @@ local function buildUiWiring()
 			pcall(extrasApi.cleanup)
 			pcall(extrasApi.gap.cleanup)
 			espApi.clearAll()
+			pcall(neoEsp.clearAll)
 		end
 	)
 
@@ -16883,6 +16926,311 @@ local function buildUiWiring()
 		end))
 	end
 	-- ============================================================ TABS
+	-- ============================================================ NEO ESP + GOLDEN SELL HELPERS
+	local neoEsp = (function()
+		local svcPlayers = game:GetService("Players")
+		local svcCollection = game:GetService("CollectionService")
+		local cfg = { skeleton = false, guns = false, robbery = false, autoOutline = true }
+		local st = { lib = nil, libTried = false, skels = {}, gunTexts = {}, robTexts = {}, hl = nil }
+		local DrawingLib = rawget(_G, "Drawing")
+		if not DrawingLib and type(getgenv) == "function" then
+			local eg = getgenv()
+			DrawingLib = eg and rawget(eg, "Drawing")
+		end
+		local gunWords = { "gun", "pistol", "rifle", "shotgun", "smg", "draco", "glock", "uzi", "revolver", "sniper", "arpistol", "m1911", "zpap", "vska", "mac-", "tommy", "mp5", "ak47", "ak-", "m4", "tec-9" }
+		local function hasGun(pl)
+			for _, cont in ipairs({ pl.Character, pl:FindFirstChildOfClass("Backpack") }) do
+				if cont then
+					for _, d in ipairs(cont:GetChildren()) do
+						if d:IsA("Tool") then
+							local n = string.lower(d.Name)
+							for _, w in ipairs(gunWords) do
+								if string.find(n, w, 1, true) then return true end
+							end
+						end
+					end
+				end
+			end
+			return false
+		end
+		local function loadLib()
+			if st.lib then return st.lib end
+			if st.libTried then return nil end
+			st.libTried = true
+			local ok, res = pcall(function()
+				local src = game:HttpGet("https://raw.githubusercontent.com/Blissful4992/ESPs/main/UniversalSkeleton.lua")
+				local fn, err = loadstring(src, "@UniversalSkeleton")
+				if not fn then error(err) end
+				return fn()
+			end)
+			if ok and type(res) == "table" then
+				st.lib = res
+				mlog("NEO_ESP_SKELETON_LIB loaded=true")
+				return res
+			end
+			mlog("NEO_ESP_SKELETON_LIB loaded=false err=" .. tostring(res))
+			return nil
+		end
+		local function syncSkeletons()
+			if cfg.skeleton then
+				local lib = loadLib()
+				if lib then
+					for _, pl in ipairs(svcPlayers:GetPlayers()) do
+						if pl ~= svcPlayers.LocalPlayer and not st.skels[pl] then
+							local ok, sk = pcall(function()
+								return lib:NewSkeleton(pl, true, Color3.fromRGB(255, 78, 78), 1, 2, true)
+							end)
+							if ok and sk then st.skels[pl] = sk end
+						end
+					end
+				end
+			elseif next(st.skels) ~= nil then
+				for pl, sk in pairs(st.skels) do
+					pcall(function() sk:SetVisible(false); sk:Remove() end)
+					st.skels[pl] = nil
+				end
+			end
+		end
+		local function newText(color)
+			if not DrawingLib then return nil end
+			local ok, t = pcall(function()
+				local x = DrawingLib.new("Text")
+				x.Color = color or Color3.fromRGB(255, 170, 60)
+				x.Size = 14
+				x.Center = true
+				x.Outline = true
+				x.OutlineColor = Color3.fromRGB(0, 0, 0)
+				x.Visible = false
+				return x
+			end)
+			return ok and t or nil
+		end
+		local function updateGunTexts(cam)
+			for _, pl in ipairs(svcPlayers:GetPlayers()) do
+				if pl == svcPlayers.LocalPlayer then
+					if st.gunTexts[pl] then st.gunTexts[pl].Visible = false end
+				else
+					local want = cfg.guns and hasGun(pl)
+					local t = st.gunTexts[pl]
+					if want and not t then t = newText(Color3.fromRGB(255, 180, 60)); st.gunTexts[pl] = t end
+					if t then
+						local ch = pl.Character
+						local head = ch and ch:FindFirstChild("Head")
+						if want and head then
+							local sp, on = cam:WorldToViewportPoint(head.Position + Vector3.new(0, 1.8, 0))
+							t.Position = Vector2.new(sp.X, sp.Y)
+							t.Text = "GUN"
+							t.Visible = on and sp.Z > 0
+						else
+							t.Visible = false
+						end
+					end
+				end
+			end
+		end
+		local function anchorOf(t)
+			if not t or not t.Parent then return nil end
+			if t:IsA("BasePart") then return t end
+			if t:IsA("Model") then
+				return t:FindFirstChild("HumanoidRootPart") or t:FindFirstChildWhichIsA("BasePart", true)
+			end
+			return nil
+		end
+		local function robberyTargets()
+			local out = {}
+			local function add(inst, label, color)
+				if inst and inst.Parent then out[#out + 1] = { inst = inst, label = label, color = color } end
+			end
+			local r = workspace:FindFirstChild("Robbables")
+			if r then
+				for _, it in ipairs(r:GetChildren()) do
+					if it:IsA("BasePart") or it:IsA("Model") then
+						local pr = it:FindFirstChildWhichIsA("ProximityPrompt", true)
+						local ready = pr and pr.Enabled
+						local base = if it.Name == "PromptPart" then "Vault" else it.Name
+						add(it, base .. (if ready then " · READY" else ""), if ready then Color3.fromRGB(251, 191, 36) else Color3.fromRGB(150, 130, 90))
+					end
+				end
+			end
+			local a = workspace:FindFirstChild("Atms")
+			if a then for _, it in ipairs(a:GetChildren()) do add(it, "ATM", Color3.fromRGB(255, 200, 70)) end end
+			local b = workspace:FindFirstChild("BankItems")
+			if b then
+				for _, fn in ipairs({ "Money", "Cash" }) do
+					local f = b:FindFirstChild(fn)
+					if f then for _, it in ipairs(f:GetChildren()) do if it:GetAttribute("Taken") ~= true then add(it, "Cash", Color3.fromRGB(52, 211, 153)) end end end
+				end
+			end
+			for _, folder in ipairs(svcCollection:GetTagged("Kickdoor")) do
+				local breakPart, cashReady = nil, 0
+				for _, d in ipairs(folder:GetDescendants()) do
+					if d:IsA("ProximityPrompt") then
+						if tostring(d.ActionText) == "Break In" then breakPart = d.Parent
+						elseif d.Name == "Collect" and d.Enabled then cashReady += 1 end
+					end
+				end
+				if breakPart then add(breakPart, if cashReady > 0 then "Kickdoor cash x" .. cashReady else "Kickdoor", Color3.fromRGB(180, 140, 255)) end
+			end
+			local del = workspace:FindFirstChild("DeliveryJob")
+			local job = del and del:FindFirstChild("BoxPickingJob")
+			if job then
+				local pb = job:FindFirstChild("PickupBox"); if pb then add(pb, "Box pickup", Color3.fromRGB(56, 189, 248)) end
+				local jf = job:FindFirstChild("Job"); local jp = jf and jf:FindFirstChild("Part"); if jp then add(jp, "Box drop", Color3.fromRGB(52, 211, 153)) end
+			end
+			return out
+		end
+		local function updateRobbery(cam)
+			if not cfg.robbery then
+				for inst, t in pairs(st.robTexts) do pcall(function() t:Remove() end); st.robTexts[inst] = nil end
+				return
+			end
+			local targets = robberyTargets()
+			local seen = {}
+			for _, info in ipairs(targets) do
+				local part = anchorOf(info.inst)
+				if part then
+					local t = st.robTexts[info.inst]
+					if not t then t = newText(info.color); st.robTexts[info.inst] = t end
+					if t then
+						local sp, on = cam:WorldToViewportPoint(part.Position + Vector3.new(0, 2.4, 0))
+						t.Position = Vector2.new(sp.X, sp.Y)
+						t.Text = info.label .. string.format("  %dm", math.floor((part.Position - cam.CFrame.Position).Magnitude))
+						t.Visible = on and sp.Z > 0
+						seen[info.inst] = true
+					end
+				end
+			end
+			for inst, t in pairs(st.robTexts) do
+				if not seen[inst] then pcall(function() t:Remove() end); st.robTexts[inst] = nil end
+			end
+		end
+		local function updateOutline()
+			local lp = svcPlayers.LocalPlayer
+			local running = (type(state) == "string" and state ~= "idle" and state ~= "error") or (goldenApi and goldenApi.cfg and goldenApi.cfg.enabled == true)
+			if not cfg.autoOutline or not running then
+				if st.hl then st.hl.Enabled = false end
+				return
+			end
+			local ch = lp.Character
+			if not ch then return end
+			if not st.hl or st.hl.Parent ~= ch then
+				if st.hl then pcall(function() st.hl:Destroy() end) end
+				local hl = Instance.new("Highlight")
+				hl.Name = "AutoBlueNeon"
+				hl.FillTransparency = 1
+				hl.OutlineColor = Color3.fromRGB(0, 170, 255)
+				hl.OutlineTransparency = 0
+				hl.DepthMode = Enum.HighlightDepthMode.AlwaysOnTop
+				hl.Parent = ch
+				st.hl = hl
+			end
+			st.hl.Enabled = true
+		end
+		task.spawn(function()
+			while uiStillValid() do
+				local ok = pcall(function()
+					local cam = workspace.CurrentCamera
+					if cam then
+						syncSkeletons()
+						updateGunTexts(cam)
+						updateRobbery(cam)
+					end
+					updateOutline()
+				end)
+				task.wait(0.12)
+			end
+			for _, sk in pairs(st.skels) do pcall(function() sk:SetVisible(false); sk:Remove() end) end
+			for _, t in pairs(st.gunTexts) do pcall(function() t:Remove() end) end
+			for _, t in pairs(st.robTexts) do pcall(function() t:Remove() end) end
+			if st.hl then pcall(function() st.hl:Destroy() end) end
+		end)
+		return {
+			config = cfg,
+			clearAll = function()
+				for _, sk in pairs(st.skels) do pcall(function() sk:SetVisible(false); sk:Remove() end) end
+				st.skels = {}
+				for k, t in pairs(st.gunTexts) do pcall(function() t:Remove() end) end
+				for k, t in pairs(st.robTexts) do pcall(function() t:Remove() end) end
+				if st.hl then pcall(function() st.hl:Destroy() end) end
+			end,
+			isSkeletonLoaded = function() return st.lib ~= nil end,
+		}
+	end)()
+
+	local function neoFindFriesRestockPrompt()
+		for _, d in ipairs(workspace:GetDescendants()) do
+			if d:IsA("ProximityPrompt") and d.Enabled then
+				local a = string.lower(tostring(d.ActionText or ""))
+				if string.find(a, "restock", 1, true) and string.find(a, "fries", 1, true) then return d end
+			end
+		end
+		return nil
+	end
+
+	local function goldenSellNow()
+		if paused or state == "navigating" or state == "interacting" or state == "waiting" or state == "paused" then
+			notify("Stop the current task first.", 3.5, "warning")
+			return
+		end
+		local counts = goldenApi.readCounts() or {}
+		local have = tonumber(counts["Golden Fries"]) or 0
+		if have <= 0 then
+			runDetail = "No Golden Fries in inventory — not walking to restock."
+			notify("No Golden Fries in inventory — stay here.", 5, "warning")
+			updateUi()
+			return
+		end
+		local prompt = neoFindFriesRestockPrompt()
+		if not prompt then
+			notify("Restock prompt not found in the back.", 4, "warning")
+			return
+		end
+		local owned = select(1, refreshStationReport())
+		if not owned then notify("Claim a garage first.", 4, "warning"); return end
+		paused = false
+		activeRun += 1
+		local runId = activeRun
+		state = "navigating"
+		runDetail = string.format("Walking to the restock area to sell %d Golden Fries.", have)
+		notify("Walking to the back restock area...", 4, "info")
+		updateUi()
+		task.spawn(function()
+			local moved, moveErr = moveToPrompt(prompt, owned, "Golden Fries restock", tostring(prompt.ActionText), runId)
+			if not moved then
+				state = "error"
+				lastError = "SELL_ROUTE_FAILED — " .. tostring(moveErr)
+				runDetail = lastError
+				notify("Could not reach restock area.", 4, "warning")
+				updateUi()
+				return
+			end
+			local sold = 0
+			for i = 1, math.min(have, 40) do
+				if runId ~= activeRun or not uiStillValid() then break end
+				local c = goldenApi.readCounts() or {}
+				if (tonumber(c["Golden Fries"]) or 0) <= 0 then break end
+				local pr = neoFindFriesRestockPrompt()
+				if not pr then break end
+				local okT = activatePrompt(pr, tostring(pr.ActionText), runId)
+				if not okT then break end
+				sold += 1
+				task.wait(0.35)
+			end
+			local after = goldenApi.readCounts() or {}
+			local left = tonumber(after["Golden Fries"]) or 0
+			state = "idle"
+			runDetail = string.format("Restock done: sold %d Golden Fries, %d left.", sold, left)
+			notify(string.format("Sold %d Golden Fries — %d left.", sold, left), 5, "success")
+			updateUi()
+		end)
+	end
+
+	local function goldenMaxFriesForCash(cash)
+		local c = tonumber(cash) or 0
+		-- Conservative budget estimate: about $1,460 per Golden Fry when buying pot/seed/soil/oil.
+		return math.max(1, math.floor(c / 1460))
+	end
+
 	local function buildTabs()
 		-- Fries is created first, so MiorUI auto-opens it.
 		local friesTab = MiorUI.CreateTab("Fries")
@@ -16901,7 +17249,7 @@ local function buildUiWiring()
 				controller.stop()
 			end
 		end)
-		gfSec:NumberInput("Target", 1, 999, MULTI.profile.desiredGolden, "", PAL.Amber, function(v)
+		W.goldenTarget = gfSec:NumberInput("Target", 1, 999, MULTI.profile.desiredGolden, "", PAL.Amber, function(v)
 			goldenApi.cfg.desired = v
 			updateUi()
 		end)
@@ -16913,6 +17261,25 @@ local function buildUiWiring()
 			{ "Stop", PAL.Red, function() MiorUI.TriggerStop() end },
 		})
 		MiorUI.RegisterPauseBtn(gfCtrl)
+		gfSec:Button("Sell Golden Fries (Restock)", PAL.Green, function() goldenSellNow() end)
+
+		local calcSec = friesTab:Section("Budget Calculator")
+		W.friesBudget = calcSec:Badge("Max with cash", "—", PAL.Green)
+		W.friesCost = calcSec:Badge("Estimate", "$1,460 per Golden Fry", PAL.Amber)
+		local function setTargetFromMax(delta)
+			local cOk, cash = pcall(goldenApi.readCash)
+			local m = math.max(1, goldenMaxFriesForCash(if cOk then cash else 0) + (delta or 0))
+			if W.goldenTarget then W.goldenTarget:Set(m) end
+			goldenApi.cfg.desired = m
+			notify(string.format("Target set to %d Golden Fries.", m), 3, "success")
+			updateUi()
+		end
+		calcSec:ButtonRow({
+			{ "Use Max", PAL.Green, function() setTargetFromMax(0) end },
+			{ "Max - 3", PAL.Amber, function() setTargetFromMax(-3) end },
+			{ "Max - 6", PAL.Amber, function() setTargetFromMax(-6) end },
+			{ "Max - 10", PAL.Red, function() setTargetFromMax(-10) end },
+		})
 
 		-- ============================================================ HOME
 		local homeTab = MiorUI.CreateTab("Home")
@@ -16988,6 +17355,9 @@ local function buildUiWiring()
 			if not on then combatApi.setConfig("autoFire", false) end
 			pcall(updateUi)
 		end)
+		aimSec:Toggle("Head tracking (aim Head)", true, PAL.Red, function(on)
+			combatApi.setConfig("targetPart", if on then "Head" else "HumanoidRootPart")
+		end)
 		aimSec:Toggle("Visible targets", true, PAL.Green, function(on) combatApi.setConfig("visibleOnly", on) end)
 		aimSec:Slider("Aim FOV", 20, 500, 150, " px", PAL.Accent, function(v) combatApi.setConfig("fovPixels", v) end)
 		aimSec:Slider("Range", 30, 600, 320, " m", PAL.Accent, function(v) combatApi.setConfig("maxDistance", v) end)
@@ -17018,13 +17388,52 @@ local function buildUiWiring()
 			if combatApi.reequipGun() then updateUi() end
 		end)
 
-		-- ============================================================ VISUALS
+		-- ============================================================ CRYPTO (restored: simple rug bot)
+		local cryTab = MiorUI.CreateTab("Crypto")
+		local rugSec = cryTab:Section("Rug Bot — newest coins")
+		local function enableRug(on)
+			local c = extrasApi.crypto
+			if on then
+				c.enabled = true
+				c.autoBuy = true
+				c.autoDeposit = true
+				c.autoWithdraw = true
+				c.trailingEnabled = true
+				c.takeProfit = 18; c.stopLoss = 12; c.trailActivate = 8; c.trailDistance = 4
+				c.maxHoldMinutes = 3; c.pollSeconds = 8; c.buyRank = 1; c.maxHoldings = 1
+				c.marketTab = "New"; c.buyTicker = ""; c.buyCoinId = ""; c.marketAt = 0; c.marketCoins = {}
+				local cOk, cash = pcall(goldenApi.readCash)
+				c.buyAmount = math.clamp(math.floor((tonumber(cash) or 200) * 0.10), 50, 1000)
+				c.status = "rug bot ON — scanning newest coins"
+				mlog("CRYPTO_RUGBOT on")
+			else
+				c.enabled = false; c.autoBuy = false
+				c.status = "off"
+				mlog("CRYPTO_RUGBOT off")
+			end
+			updateUi()
+		end
+		W.rugToggle = rugSec:Toggle("Rug newest coins (auto)", false, PAL.Amber, function(on) enableRug(on) end)
+		rugSec:Slider("Take profit", 5, 100, 18, "%", PAL.Green, function(v) extrasApi.crypto.takeProfit = v end)
+		rugSec:Slider("Stop loss", 2, 90, 12, "%", PAL.Red, function(v) extrasApi.crypto.stopLoss = v end)
+		rugSec:InfoCard("Buys rank #1 on the Newest tab, trails 8%, dumps fast and withdraws to bank.", true)
+		W.cryptoStatus = rugSec:Badge("Status", tostring(extrasApi.crypto.status), PAL.Purple)
+		cryTab:Section("Wallet"):ButtonRow({
+			{ "Sell legacy", PAL.Red, function() pcall(extrasApi.sellLegacyCoins); updateUi() end },
+			{ "Withdraw", PAL.Green, function() pcall(extrasApi.withdrawCrypto, nil); updateUi() end },
+			{ "Refresh", PAL.Accent, function() pcall(extrasApi.refreshCryptoMarket); updateUi() end },
+		})
+
+		-- ============================================================ VISUALS (clean new ESP)
 		local visTab = MiorUI.CreateTab("Visuals")
-		local espSec = visTab:Section("ESP")
-		espSec:Toggle("Robbery ESP", false, PAL.Green, function(on) espApi.config.robberyEnabled = on; espApi.ensureLoop() end)
-		espSec:Slider("Robbery range", 100, 2500, 750, " m", PAL.Green, function(v) espApi.config.robberyMaxDistance = v; espApi.ensureLoop() end)
-		espSec:Toggle("Player ESP", false, PAL.Red, function(on) espApi.config.playersEnabled = on; espApi.ensureLoop() end)
-		espSec:Slider("Player range", 100, 3000, 1200, " m", PAL.Red, function(v) espApi.config.playersMaxDistance = v; espApi.ensureLoop() end)
+		local skSec = visTab:Section("Player Skeleton — UniversalSkeleton")
+		W.neoSkToggle = skSec:Toggle("Player skeleton ESP", false, PAL.Red, function(on) neoEsp.config.skeleton = on; updateUi() end)
+		W.neoGunToggle = skSec:Toggle("Gun-inventory ESP", false, PAL.Amber, function(on) neoEsp.config.guns = on; updateUi() end)
+		skSec:InfoCard("Skeleton library: UniversalSkeleton (online).", true)
+		local robSec = visTab:Section("Robbery ESP")
+		W.neoRobToggle = robSec:Toggle("Robbery targets", false, PAL.Green, function(on) neoEsp.config.robbery = on; updateUi() end)
+		local outSec = visTab:Section("Auto-run outline")
+		outSec:Toggle("Blue neon outline while automated", true, PAL.Accent, function(on) neoEsp.config.autoOutline = on end)
 
 		-- ============================================================ CONFIG
 		local cfgTab = MiorUI.CreateTab("Config")
@@ -17044,6 +17453,8 @@ local function buildUiWiring()
 			if not on then autoEatConfig.lastNote = "idle" end
 			updateUi()
 		end)
+		autoSec:Slider("Eat below", 10, 50, autoEatConfig.eatBelow, "%", PAL.Green, function(v) autoEatConfig.eatBelow = v end)
+		autoSec:InfoCard("Eats 1 item when Hunger/Water <30. Food Mart stock: 3/6/9/10 donuts by cash.", true)
 		W.rewardsToggle = autoSec:Toggle("Auto claim rewards", extrasApi.rewards.enabled == true, PAL.Green, function(on)
 			extrasApi.rewards.enabled = on
 			if not on then extrasApi.rewards.status = "off" end
@@ -17059,6 +17470,17 @@ local function buildUiWiring()
 		end)
 	end
 	buildTabs()
+	task.spawn(function()
+		while uiStillValid() do
+			task.wait(2)
+			pcall(function()
+				local cOk, cash = pcall(goldenApi.readCash)
+				local maxF = goldenMaxFriesForCash(if cOk then cash else 0)
+				if W.friesBudget then W.friesBudget:Set(string.format("%d GF (cash $%s)", maxF, tostring(if cOk then math.floor(tonumber(cash) or 0) else "?"))) end
+				if W.cryptoStatus then W.cryptoStatus:Set(tostring(extrasApi.crypto.status or "off")) end
+			end)
+		end
+	end)
 	applyAlias(true)
 	pcall(refreshStationReport)
 	rawset(__ENV, "__m_clean", function()
@@ -17156,7 +17578,7 @@ local function autoEatTick()
 	if paused or afkResume.pending then
 		return
 	end
-	if not (state == "idle" or state == "waiting" or state == "error") then
+	if not (state == "idle" or state == "waiting" or state == "error" or state == "navigating") then
 		return
 	end
 	local hunger, thirst = readSurvivalBars()
