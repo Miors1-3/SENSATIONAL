@@ -5,14 +5,13 @@ Roblox UI/automation hub — desktop + mobile (Lynx / Delta).
 ## Loadstring
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=A82B4A65"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/Sensational.lua?v=B6503E89"))()
 ```
 
 ## Latest build
 
-- SHA-256: A82B4A650A2695508292B3953F176D0EF3E4E68CFE2C9A8153BDF7BCEAA4F836
-- Fixed nil windowIsActive sprint crash that broke Auto Box/buttons (scope order)
-- Held-Shift sprint first, remote fallback
-- Large pot = 4 potatoes (size-first kind detection), both large pots used
-- 190s large takeout; farm passes during cooking
-- Mobile compact tab view + X close + FAB
+- SHA-256: B6503E8988E130DEC30EBE9FA5AD67ABE2E659D4A3C1E1DB3BC2B32DA8E740C6
+- Sprint: held LeftShift wave backend only; no focus-based remote demotion (isrbxactive was false and made it jagged)
+- 20 WalkSpeed / Sprinting=true held through navigation; remote only if key probe genuinely fails
+- Large pot = 4 potatoes; both pots used; 190s large takeout; farm while cooking
+- Mobile compact tabs + close X + FAB

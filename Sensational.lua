@@ -4625,7 +4625,7 @@ end
 local function sprintBackendAvailable(name)
 	if name == "wave" then
 		local keyDown, keyUp = waveKeyApi()
-		return keyDown ~= nil and keyUp ~= nil and windowIsActive()
+		return keyDown ~= nil and keyUp ~= nil
 	elseif name == "remote" then
 		return sprintRemote() ~= nil
 	elseif name == "vim" then
@@ -4656,9 +4656,6 @@ end
 
 local function pressSprint(backend)
 	if backend == "wave" then
-		if not windowIsActive() then
-			return false, "window unfocused"
-		end
 		if UserInputService:IsKeyDown(Enum.KeyCode.LeftShift) then
 			return true, "already down"
 		end
@@ -4886,15 +4883,6 @@ local function sprintUpdate()
 					if remote then pcall(function() remote:FireServer(true) end) end
 				end
 			elseif sprint.backend == "wave" then
-				if not windowIsActive() then
-					-- Tabbed out: switch seamlessly to remote so AFK keeps sprinting
-					if sprintRemote() then
-						sprintRelease("window unfocused -> remote")
-						sprint.preferred = "remote"
-						sprintStart()
-					end
-					return
-				end
 				-- After stamina exhaustion, Shift must be released and re-pressed (edge trigger)
 				if justRecovered or (now - (sprint.droppedAt or 0) >= 0.65) then
 					sprint.droppedAt = now
