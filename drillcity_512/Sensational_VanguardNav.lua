@@ -4255,12 +4255,12 @@ local MiorUI = (function()
 	-- Boot exact LTK/xsx v2 window with purple top accent + purple title text
 	library.rank = "developer"
 	local execName = "Executor"
-	if type(identifyexecutor) == "function" then
-		local okExec, execNameValue = pcall(identifyexecutor)
-		if okExec and execNameValue and tostring(execNameValue) ~= "" then execName = tostring(execNameValue) end
-	elseif type(getexecutorname) == "function" then
-		local okExec, execNameValue = pcall(getexecutorname)
-		if okExec and execNameValue and tostring(execNameValue) ~= "" then execName = tostring(execNameValue) end
+	do
+		local okEnv, envTable = pcall(function() return getgenv() end)
+		if okEnv and type(envTable) == "table" then
+			local override = envTable.__m_exec_name
+			if type(override) == "string" and override ~= "" then execName = override end
+		end
 	end
 	library.title = '<font color="#eaeaf0">Sensational:</font> <font color="#c084fc">Hub</font> <font color="#a855f7">|</font> <font color="#34f08c">v2.1.0</font> <font color="#a855f7">|</font> <font color="#d8b4fe">' .. escRich(execName) .. '</font>'
 	local Notif = library:InitNotifications()

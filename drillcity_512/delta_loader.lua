@@ -1,7 +1,12 @@
 -- Delta / Android one-paste loader for Drill City 512.
 -- Join the game first, then run this in the Delta terminal.
 local base = "https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/drillcity_512/"
-local version = "20261222a"
+local version = "20261222b"
+
+if type(getgenv) == "function" then
+	local okEnv, envTable = pcall(getgenv)
+	if okEnv and type(envTable) == "table" then envTable.__m_exec_name = "Delta" end
+end
 
 local function httpGet(url)
 	local ok, body = pcall(function() return game:HttpGet(url) end)

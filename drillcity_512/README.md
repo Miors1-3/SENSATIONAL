@@ -9,7 +9,7 @@ Join the game first (wait until your character is spawned), then paste this in t
 terminal:
 
 ```lua
-loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/drillcity_512/delta_loader.lua?v=20261222a"))()
+loadstring(game:HttpGet("https://raw.githubusercontent.com/Miors1-3/SENSATIONAL/main/drillcity_512/delta_loader.lua?v=20261222b"))()
 ```
 
 The loader downloads `Sensational_VanguardNavPortable.lua` (embedded bypass + navigation
@@ -31,8 +31,9 @@ waits for the game and `DrillCityVanguardLink`, and writes its log to
 - **Touch-safe buttons.** The MiorUI buttons bind both `MouseButton1Click` and `Activated`
   with a 200 ms de-dupe gate, so taps work on Delta's Android client as well as desktop
   mouse input.
-- **Executor name.** The UI title now reads the executor name through `identifyexecutor`
-  (fallback `getexecutorname`) instead of hardcoding "Lynx"; Delta shows as Delta.
+- **Executor name without an env probe.** The UI title no longer hardcodes "Lynx" and does
+  **not** call `identifyexecutor` / `getexecutorname` at boot. `delta_loader.lua` sets
+  `getgenv().__m_exec_name = "Delta"`; direct users see "Executor" unless they set it.
 - **No Shift / VirtualInputManager / Net.Sprint sprint.** Sprint uses `WalkSpeed = 18`
   with stop/pause/low-stamina/watchdog release, so it needs no keyboard APIs.
 - **Mobile UI.** Existing touch drag, compact tab rail, and mobile-only reopen button are
